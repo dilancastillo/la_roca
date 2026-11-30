@@ -9,8 +9,8 @@ export function LoginPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const authQuery = useAuthSession();
-  const [email, setEmail] = useState("demo@la-roca.local");
-  const [password, setPassword] = useState("Demo1234!");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -83,10 +83,6 @@ export function LoginPage() {
             </p>
           ) : null}
         </form>
-
-        <p className="login-card__footnote">
-          Credenciales locales de prueba: <strong>demo@la-roca.local / Demo1234!</strong>
-        </p>
       </section>
     </main>
   );
