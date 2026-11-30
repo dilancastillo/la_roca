@@ -55,6 +55,7 @@ export function LoginPage() {
             <span>Correo</span>
             <input
               type="email"
+              placeholder="ventaslarocatunja@gmail.com"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               autoComplete="username"
