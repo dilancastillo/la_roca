@@ -29,15 +29,6 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function stripHtml(value: string) {
-  return value
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, " ")
-    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 function getRetryAfterDelayMs(value: string | null) {
   if (!value) {
     return undefined;
@@ -62,12 +53,19 @@ function getRateLimitDelayMs(response: Response, attempt: number) {
   );
 }
 
-function getFriendlyOdooErrorMessage(status: number, text: string) {
+function getFriendlyOdooErrorMessage(status: number) {
+  if (status === 401) {
+    return "Odoo rechazo la credencial de la integracion. Contacta al administrador del configurador.";
+  }
+  if (status === 403) {
+    return "La cuenta de integracion no tiene permiso para completar esta operacion en Odoo.";
+  }
+
   if (status === 429) {
     return "Odoo limito temporalmente las solicitudes por exceso de carga. Espera unos segundos y vuelve a abrir la linea.";
   }
 
-  return stripHtml(text).slice(0, 800) || "La solicitud a Odoo no se pudo completar.";
+  return "La solicitud a Odoo no se pudo completar.";
 }
 
 export async function odooCall<T>(
@@ -106,12 +104,11 @@ export async function odooCall<T>(
       }
 
       if (!response.ok) {
-        const text = await response.text();
         throw new OdooHttpError(
           model,
           method,
           response.status,
-          getFriendlyOdooErrorMessage(response.status, text),
+          getFriendlyOdooErrorMessage(response.status),
         );
       }
 
@@ -125,7 +122,7 @@ export async function odooCall<T>(
     model,
     method,
     429,
-    getFriendlyOdooErrorMessage(429, ""),
+    getFriendlyOdooErrorMessage(429),
   );
 }
 

@@ -18,6 +18,24 @@ describe("odoo-client", () => {
     vi.restoreAllMocks();
   });
 
+  it.each([401, 403, 500])("oculta diagnosticos internos de Odoo para HTTP %i", async (status) => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      response(JSON.stringify({ message: "PRIVATE_BODY", debug: "PRIVATE_TRACE" }), { status }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const error = await odooRead(env, "sale.order.line", [41], ["id"]).catch(
+      (failure: unknown) => failure,
+    );
+
+    expect(error).toMatchObject({ name: "OdooHttpError", status });
+    expect((error as Error).message).not.toMatch(/PRIVATE_BODY|PRIVATE_TRACE/);
+    if (status === 401) {
+      expect((error as Error).message).toContain("credencial de la integracion");
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("reintenta automaticamente cuando Odoo responde 429", async () => {
     vi.useFakeTimers();
     const fetchMock = vi
