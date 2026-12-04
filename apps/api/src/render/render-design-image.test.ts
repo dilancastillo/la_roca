@@ -1811,6 +1811,22 @@ describe("renderDesignImage", () => {
       }),
     );
 
+    const lowerPocketReference = await readRawPng(
+      await renderDesignImage({
+        ...baseScene,
+        lowerPocketAssetPath:
+          "assets/catalog/blusa-antifluido-t180/svg-clean/blouse-model-14.svg",
+        trimSections: [
+          {
+            valueId: 5150,
+            role: "lowerPockets",
+            key: "bolsillos-inferiores-parte-superior",
+            label: "Bolsillos inferiores parte superior",
+            colorHex: "#f4c7cc",
+          },
+        ],
+      }),
+    );
     expect(rectangularPocketMarkup).toContain('width="320"');
     expect(rectangularPocketMarkup).not.toContain('y1="105"');
     expect(rectangularPocketMarkup).not.toContain("stroke-dasharray");
@@ -1824,6 +1840,20 @@ describe("renderDesignImage", () => {
       withLowerTrim.info.width,
       withLowerTrim.info.height,
     );
+
+    const referenceBounds = getPastelPinkPixelBounds(
+      lowerPocketReference.data,
+      lowerPocketReference.info.width,
+      lowerPocketReference.info.height,
+    );
+    expect(referenceBounds).toBeDefined();
+    expect(upperTrimBounds).toBeDefined();
+    expect(lowerTrimBounds).toBeDefined();
+    const referenceThickness = referenceBounds!.maxY - referenceBounds!.minY;
+    for (const bounds of [upperTrimBounds!, lowerTrimBounds!]) {
+      const thickness = bounds.maxY - bounds.minY;
+      expect(Math.abs(thickness - referenceThickness)).toBeLessThanOrEqual(1);
+    }
 
     expect(upperTrimBounds?.count).toBeGreaterThan(100);
     expect(lowerTrimBounds?.count).toBeGreaterThan(100);
@@ -1843,7 +1873,7 @@ describe("renderDesignImage", () => {
         withoutTrim.info.height,
       ),
     ).toBeUndefined();
-  }, 20000);
+  }, 45000);
 
   it("pinta por separado los vivos superior e inferior del bolsillo punta", async () => {
     const pointPocketMarkup = (
