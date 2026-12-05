@@ -122,7 +122,10 @@ describe("calibración compartida en Supabase", () => {
       left: { x: 25, y: -18, rotation: 45 },
       right: { x: -14, y: 11, rotation: 330 },
     };
-    let saved: unknown;
+    let saved: unknown = {
+      value: calibration,
+      updated_at: "2026-11-01T12:04:03.654321+00:00",
+    };
     const writes: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = String(input);
@@ -132,13 +135,18 @@ describe("calibración compartida en Supabase", () => {
         return new Response(null, { status: 204 });
       }
       if (url.includes("visual_catalog_settings")) {
-        return Response.json(saved ? [{ value: calibration }] : []);
+        return Response.json([saved]);
       }
       return Response.json([]);
     }));
+    expect(await getSharedSleeveTabCalibration(env)).toEqual(calibration);
     await applySleeveTabCalibrationToAllNeckDefinitions(env, calibration, "admin@la-roca.local");
     expect(writes).toEqual(["https://catalog-test.supabase.co/rest/v1/visual_catalog_settings?on_conflict=id"]);
-    expect(saved).toMatchObject({ id: "sleeve_tabs", value: calibration, updated_by: "admin@la-roca.local" });
+    expect(saved).toMatchObject({
+      id: "sleeve_tabs",
+      value: { ...calibration, revision: expect.any(String) },
+      updated_by: "admin@la-roca.local",
+    });
     expect(await getSharedSleeveTabCalibration(env)).toEqual(calibration);
   });
 });

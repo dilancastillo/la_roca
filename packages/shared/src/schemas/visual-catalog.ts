@@ -135,6 +135,7 @@ export const visualPlacementSchema = z.object({
    * publicación compartan exactamente la misma geometría.
    */
   sleeveTabCalibration: sleeveTabCalibrationSchema.optional(),
+  sleeveTabCalibrationRevision: z.string().min(1).nullable().optional(),
 });
 export type VisualPlacement = z.infer<typeof visualPlacementSchema>;
 

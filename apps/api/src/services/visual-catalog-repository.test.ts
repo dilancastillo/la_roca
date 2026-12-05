@@ -221,6 +221,49 @@ describe("visual catalog repository", () => {
     }
   });
 
+  it("aísla las presillas del borrador y aplica el ajuste global solo de forma explícita", async () => {
+    const calibrationEnv = {
+      VISUAL_CATALOG_BACKEND: "file",
+      VISUAL_CATALOG_DATA_DIR: path.join(dataDirectory, randomUUID()),
+    };
+    const approve = async (id: string) => {
+      await submitVisualDefinition(calibrationEnv, id, actorEmail);
+      return await approveVisualDefinition(calibrationEnv, id, actorEmail);
+    };
+    const first = await approve((await createVisualDefinition(
+      calibrationEnv, mutation, actorEmail,
+    )).id);
+    const second = await approve((await createVisualDefinition(
+      calibrationEnv,
+      { ...mutation, binding: { ...mutation.binding, sourceValueId: 595 } },
+      actorEmail,
+    )).id);
+    const shared = await getSharedSleeveTabCalibration(calibrationEnv);
+    const original = await loadActiveVisualDefinitions(calibrationEnv, 7, [first.id, second.id]);
+    const draft = await cloneVisualDefinition(calibrationEnv, first.id, actorEmail);
+    const local = { ...shared, left: { ...shared.left, rotation: 25 } };
+    await updateVisualDefinition(calibrationEnv, draft.id, {
+      ...mutation,
+      placement: { ...draft.placement, sleeveTabCalibration: local },
+    }, actorEmail);
+
+    expect(await getSharedSleeveTabCalibration(calibrationEnv)).toEqual(shared);
+    expect(await loadActiveVisualDefinitions(calibrationEnv, 7, [first.id, second.id])).toEqual(original);
+
+    const approved = await approve(draft.id);
+    const candidate = await loadActiveVisualDefinitions(calibrationEnv, 7, undefined, [approved.id, second.id]);
+    expect(candidate.find((d) => d.id === approved.id)?.placement?.sleeveTabCalibration).toEqual(local);
+    expect(candidate.find((d) => d.id === second.id)).toEqual(original.find((d) => d.id === second.id));
+
+    const metadata = await listVisualDefinitions(calibrationEnv);
+    const globalCalibration = { ...shared, left: { ...shared.left, rotation: 45 } };
+    await applySleeveTabCalibrationToAllNeckDefinitions(calibrationEnv, globalCalibration, actorEmail);
+    expect(await listVisualDefinitions(calibrationEnv)).toEqual(metadata);
+    for (const definition of await loadActiveVisualDefinitions(calibrationEnv, 7, [approved.id, second.id])) {
+      expect(definition.placement?.sleeveTabCalibration).toEqual(globalCalibration);
+    }
+  });
+
   it("aprueba versiones inmutables y permite resolverlas por release o por pedido", async () => {
     const created = await createVisualDefinition(env, mutation, actorEmail);
     expect(created.status).toBe("draft");

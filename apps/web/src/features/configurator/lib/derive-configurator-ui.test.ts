@@ -4431,6 +4431,10 @@ describe("deriveConfiguratorUi", () => {
   it("usa la base estable y el activo correcto para los puños de MARIPOSA DIVIDIDO", () => {
     const dynamicMariposaDivididoSession: ConfiguratorSession = {
       ...session,
+      sharedSleeveTabCalibration: {
+        left: { x: 0, y: 0, rotation: 45 },
+        right: { x: 0, y: 0, rotation: -45 },
+      },
       visualDefinitions: [
         {
           id: "1c438a26-e65d-4a67-81d0-4785fd6cf599",

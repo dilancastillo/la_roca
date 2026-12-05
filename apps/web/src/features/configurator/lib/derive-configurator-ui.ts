@@ -2547,8 +2547,8 @@ function deriveSingleConfiguratorUi(
       ...(dynamicNeckDefinition?.placement.sleeveCalibration
         ? { sleeveCalibration: dynamicNeckDefinition.placement.sleeveCalibration }
         : {}),
-      ...((session.sharedSleeveTabCalibration ?? dynamicNeckDefinition?.placement.sleeveTabCalibration)
-        ? { sleeveTabCalibration: session.sharedSleeveTabCalibration ?? dynamicNeckDefinition?.placement.sleeveTabCalibration }
+      ...((dynamicNeckDefinition?.placement.sleeveTabCalibration ?? session.sharedSleeveTabCalibration)
+        ? { sleeveTabCalibration: dynamicNeckDefinition?.placement.sleeveTabCalibration ?? session.sharedSleeveTabCalibration }
         : {}),
       ...(dynamicBaseSilhouette ? { suppressGarmentBaseOutline: true } : {}),
       ...(garmentDetailImageSrc ? { garmentDetailImageSrc } : {}),

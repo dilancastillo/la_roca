@@ -15,6 +15,7 @@ import {
   type VisualDefinition,
   type VisualDefinitionMutation,
   type VisualDefinitionSummary,
+  type VisualPlacement,
 } from "@repo/shared/schemas/visual-catalog";
 import {
   resolveVisualCatalogBackend,
@@ -30,8 +31,13 @@ const storedVisualDefinitionSchema = visualDefinitionSummarySchema.extend({
 
 type StoredVisualDefinition = z.infer<typeof storedVisualDefinitionSchema>;
 
+type SharedSleeveTabs = {
+  calibration: SleeveTabCalibration;
+  revision: string | null;
+};
+
 interface VisualCatalogStore {
-  getCalibration(): Promise<SleeveTabCalibration | undefined>;
+  getCalibration(): Promise<SharedSleeveTabs | undefined>;
   saveCalibration(calibration: SleeveTabCalibration, actorEmail: string): Promise<void>;
   assertReady(): Promise<void>;
   listMetadata(): Promise<StoredVisualDefinition[]>;
@@ -59,7 +65,11 @@ function safeJsonParse(value: string, fallback: unknown) {
 class FileVisualCatalogStore implements VisualCatalogStore {
   async getCalibration() {
     try {
-      return sleeveTabCalibrationSchema.parse(JSON.parse(await readFile(path.join(this.baseDirectory, "sleeve-tabs.json"), "utf8")).calibration);
+      const data = JSON.parse(await readFile(path.join(this.baseDirectory, "sleeve-tabs.json"), "utf8"));
+      return {
+        calibration: sleeveTabCalibrationSchema.parse(data.calibration),
+        revision: z.string().parse(data.revision ?? data.updatedAt),
+      };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
       throw error;
@@ -68,7 +78,9 @@ class FileVisualCatalogStore implements VisualCatalogStore {
 
   async saveCalibration(calibration: SleeveTabCalibration, actorEmail: string) {
     await this.ensureDirectories();
-    await writeFile(path.join(this.baseDirectory, "sleeve-tabs.json"), JSON.stringify({ calibration, updatedAt: new Date().toISOString(), actorEmail }), "utf8");
+    await writeFile(path.join(this.baseDirectory, "sleeve-tabs.json"), JSON.stringify({
+      calibration, revision: randomUUID(), updatedAt: new Date().toISOString(), actorEmail,
+    }), "utf8");
   }
   private readonly baseDirectory: string;
   private readonly metadataPath: string;
@@ -210,16 +222,24 @@ type SupabaseAuditRow = {
 
 class SupabaseVisualCatalogStore implements VisualCatalogStore {
   async getCalibration() {
-    const response = await this.request("/rest/v1/visual_catalog_settings?id=eq.sleeve_tabs&select=value");
-    const rows = await response.json() as { value: unknown }[];
-    return rows[0] ? sleeveTabCalibrationSchema.parse(rows[0].value) : undefined;
+    const response = await this.request("/rest/v1/visual_catalog_settings?id=eq.sleeve_tabs&select=value,updated_at");
+    const [row] = await response.json() as { value: unknown; updated_at: string }[];
+    if (!row) return undefined;
+    return {
+      calibration: sleeveTabCalibrationSchema.parse(row.value),
+      revision: z.object({ revision: z.string().optional() }).parse(row.value).revision ??
+        z.string().parse(normalizePostgresDatetime(row.updated_at)),
+    };
   }
 
   async saveCalibration(calibration: SleeveTabCalibration, actorEmail: string) {
     await this.request("/rest/v1/visual_catalog_settings?on_conflict=id", {
       method: "POST",
       headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify({ id: "sleeve_tabs", value: calibration, updated_at: new Date().toISOString(), updated_by: actorEmail }),
+      body: JSON.stringify({
+        id: "sleeve_tabs", value: { ...calibration, revision: randomUUID() },
+        updated_at: new Date().toISOString(), updated_by: actorEmail,
+      }),
     });
   }
   private readonly baseUrl: string;
@@ -574,19 +594,57 @@ export async function listVisualDefinitions(env: Partial<AppEnv>) {
  * Lee la configuración compartida. Mientras no se haya guardado por primera
  * vez, conserva la calibración histórica del catálogo existente.
  */
-export async function getSharedSleeveTabCalibration(env: Partial<AppEnv>) {
-  const store = getStore(env);
+async function readSharedSleeveTabs(
+  store: VisualCatalogStore,
+  definitions?: StoredVisualDefinition[],
+): Promise<SharedSleeveTabs> {
   const saved = await store.getCalibration();
   if (saved) return saved;
-  const source = sortNewestFirst(await store.listMetadata()).find(
+  const source = sortNewestFirst(definitions ?? await store.listMetadata()).find(
     (definition) =>
       definition.slot === "neck" &&
+      definition.status !== "draft" &&
+      definition.status !== "review" &&
+      definition.placement.sleeveTabCalibrationRevision === undefined &&
       definition.placement.sleeveTabCalibration !== undefined,
   );
 
-  return sleeveTabCalibrationSchema.parse(
-    source?.placement.sleeveTabCalibration ?? {},
-  );
+  return {
+    calibration: sleeveTabCalibrationSchema.parse(source?.placement.sleeveTabCalibration ?? {}),
+    revision: null,
+  };
+}
+
+export async function getSharedSleeveTabCalibration(env: Partial<AppEnv>) {
+  return (await readSharedSleeveTabs(getStore(env))).calibration;
+}
+
+function resolveSleeveTabCalibration(placement: VisualPlacement, shared: SharedSleeveTabs) {
+  // Un ajuste local solo prevalece sobre la calibración global desde la que se editó.
+  return placement.sleeveTabCalibrationRevision === shared.revision
+    ? placement.sleeveTabCalibration ?? shared.calibration
+    : shared.calibration;
+}
+
+async function resolveDraftPlacement(
+  store: VisualCatalogStore,
+  input: VisualDefinitionMutation,
+  definitions?: StoredVisualDefinition[],
+  current?: StoredVisualDefinition,
+): Promise<VisualPlacement> {
+  // La revisión la asigna el servidor para que un borrador no altere el ajuste global.
+  const placement = { ...input.placement, sleeveTabCalibrationRevision: undefined };
+  if (input.slot !== "neck" || !placement.sleeveTabCalibration) return placement;
+
+  const shared = await readSharedSleeveTabs(store, definitions);
+  const existing = current?.slot === "neck" ? current.placement : undefined;
+  const effective = existing ? resolveSleeveTabCalibration(existing, shared) : shared.calibration;
+  const changed = JSON.stringify(placement.sleeveTabCalibration) !== JSON.stringify(effective);
+  const keptLocalAdjustment = existing?.sleeveTabCalibrationRevision === shared.revision;
+
+  return changed || keptLocalAdjustment
+    ? { ...placement, sleeveTabCalibrationRevision: shared.revision }
+    : placement;
 }
 
 /**
@@ -616,7 +674,8 @@ export async function getVisualDefinition(
   definitionId: string,
 ) {
   const store = getStore(env);
-  const metadata = (await store.listMetadata()).find(
+  const definitions = await store.listMetadata();
+  const metadata = definitions.find(
     (definition) => definition.id === definitionId,
   );
 
@@ -624,7 +683,16 @@ export async function getVisualDefinition(
     throw new Error("La definicion visual no existe.");
   }
 
-  return await loadDefinition(store, metadata);
+  if (metadata.slot !== "neck") return await loadDefinition(store, metadata);
+
+  const shared = await readSharedSleeveTabs(store, definitions);
+  return await loadDefinition(store, {
+    ...metadata,
+    placement: {
+      ...metadata.placement,
+      sleeveTabCalibration: resolveSleeveTabCalibration(metadata.placement, shared),
+    },
+  });
 }
 
 export async function createVisualDefinition(
@@ -650,7 +718,7 @@ export async function createVisualDefinition(
     activationConditions: input.activationConditions,
     selectedElementIds: input.selectedElementIds,
     elementPaints: input.elementPaints,
-    placement: input.placement,
+    placement: await resolveDraftPlacement(store, input),
     referenceAssetSrc: input.referenceAssetSrc,
     ...getAssetKeys(seriesId, id),
     createdBy: actorEmail,
@@ -703,7 +771,7 @@ export async function updateVisualDefinition(
     activationConditions: input.activationConditions,
     selectedElementIds: input.selectedElementIds,
     elementPaints: input.elementPaints,
-    placement: input.placement,
+    placement: await resolveDraftPlacement(store, input, definitions, current),
     referenceAssetSrc: input.referenceAssetSrc,
     updatedAt: new Date().toISOString(),
   });
@@ -881,7 +949,7 @@ export async function loadActiveVisualDefinitions(
   });
 
   const sharedCalibration = activeMetadata.some((definition) => definition.slot === "neck")
-    ? await getSharedSleeveTabCalibration(env)
+    ? await readSharedSleeveTabs(store, definitions)
     : undefined;
 
   return await Promise.all(
@@ -898,7 +966,7 @@ export async function loadActiveVisualDefinitions(
         selectedElementIds: definition.selectedElementIds,
         elementPaints: definition.elementPaints,
         placement: definition.slot === "neck" && sharedCalibration
-          ? { ...definition.placement, sleeveTabCalibration: sharedCalibration }
+          ? { ...definition.placement, sleeveTabCalibration: resolveSleeveTabCalibration(definition.placement, sharedCalibration) }
           : definition.placement,
         runtimeSvg: await store.getAsset(definition.runtimeAssetKey),
       }),

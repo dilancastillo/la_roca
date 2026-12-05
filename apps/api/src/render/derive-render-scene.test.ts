@@ -3212,6 +3212,10 @@ describe("deriveAutomationRenderScene", () => {
   it("ancla los puños de MARIPOSA DIVIDIDO a su activo cuando llega como silueta dinámica", () => {
     const dynamicMariposaDivididoSession: ConfiguratorSession = {
       ...session,
+      sharedSleeveTabCalibration: {
+        left: { x: 0, y: 0, rotation: 45 },
+        right: { x: 0, y: 0, rotation: -45 },
+      },
       visualDefinitions: [
         {
           id: "91ea2c45-d831-4e11-91e8-c2045ee9a72e",
