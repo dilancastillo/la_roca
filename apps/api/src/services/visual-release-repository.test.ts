@@ -8,6 +8,7 @@ import {
   cloneVisualDefinition,
   createVisualDefinition,
   listVisualDefinitions,
+  loadActiveVisualDefinitions,
   submitVisualDefinition,
   updateVisualDefinition,
 } from "./visual-catalog-repository.js";
@@ -675,7 +676,7 @@ describe("visual release repository", () => {
     expect(release.definitionIds).not.toContain(original.id);
   });
 
-  it("permite corregir un cuello al recuperar las plantillas publicadas", async () => {
+  it("publica V - DIVIDIDO Mujer en la plantilla 5 y conserva la versión anterior en la 7", async () => {
     const binding = { ...mutation.binding, sourceValueId: 9813, valueId: 9813 };
     const womanInput = {
       ...mutation,
@@ -701,29 +702,26 @@ describe("visual release repository", () => {
     }, actorEmail);
     await submitVisualDefinition(env, edited.id, actorEmail);
     const narrowed = await approveVisualDefinition(env, edited.id, actorEmail);
-    await expect(createVisualReleaseCandidate(
-      env,
-      { displayName: "V - DIVIDIDO con una plantilla", notes: "", changedDefinitionIds: [narrowed.id] },
-      await listVisualDefinitions(env),
-      actorEmail,
-    )).rejects.toThrow("usa las plantillas 5. La versión publicada usa 5, 7");
-
-    const recoveryDraft = await cloneVisualDefinition(env, narrowed.id, actorEmail);
-    const recovered = await updateVisualDefinition(env, recoveryDraft.id, {
-      ...recoveryDraft,
-      binding: { ...narrowed.binding, productTemplateIds: woman.binding.productTemplateIds },
-    }, actorEmail);
-    await submitVisualDefinition(env, recovered.id, actorEmail);
-    const approved = await approveVisualDefinition(env, recovered.id, actorEmail);
-    expect(approved.runtimeSvg).toBe(narrowed.runtimeSvg);
-    const candidate = await makeApprovedCandidate("Corrección V - DIVIDIDO Mujer", [approved.id]);
+    const candidate = await makeApprovedCandidate("Corrección V - DIVIDIDO Mujer", [narrowed.id]);
 
     expect((await getActiveVisualRelease(env))?.id).toBe(active.id);
-    expect(await getVisualReleaseCandidatePreviewDefinitionIds(env, candidate.id))
-      .toEqual(expect.arrayContaining([approved.id, man.id]));
+    const previewIds = await getVisualReleaseCandidatePreviewDefinitionIds(env, candidate.id);
+    expect(previewIds).toEqual(expect.arrayContaining([narrowed.id, woman.id, man.id]));
+    expect(previewIds.at(-1)).toBe(narrowed.id);
+
     const released = await publishVisualRelease(env, candidate.id, actorEmail);
-    expect(released.definitionIds).toEqual(expect.arrayContaining([approved.id, man.id]));
-    expect(released.definitionIds).not.toContain(woman.id);
-    expect(released.definitionIds).not.toContain(narrowed.id);
+    expect(released.definitionIds).toEqual(previewIds);
+    const template5 = await loadActiveVisualDefinitions(env, 5, undefined, released.definitionIds);
+    const template7 = await loadActiveVisualDefinitions(env, 7, undefined, released.definitionIds);
+    expect(template5).toContainEqual(expect.objectContaining({ id: narrowed.id, runtimeSvg: narrowed.runtimeSvg }));
+    expect(template5.map(({ id }) => id)).not.toContain(woman.id);
+    expect(template7.map(({ id }) => id)).toContain(woman.id);
+    expect(template7.map(({ id }) => id)).not.toContain(narrowed.id);
+    expect(template5.map(({ id }) => id)).toContain(man.id);
+    expect(template7.map(({ id }) => id)).toContain(man.id);
+
+    const restored = await restoreVisualRelease(env, active.id, actorEmail);
+    expect(restored.definitionIds).toContain(woman.id);
+    expect(restored.definitionIds).not.toContain(narrowed.id);
   });
 });

@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import {
+  getVisualDefinitionIdentityKey,
   hasSameVisualDefinitionIdentity,
   visualReleaseAuditEventSchema,
   visualReleaseChecklistMutationSchema,
@@ -29,6 +30,8 @@ const lineReleasePinSchema = z.object({
 });
 
 type LineReleasePin = z.infer<typeof lineReleasePinSchema>;
+const scopedPublicationRpc = "rpc/visual_catalog_apply_scoped_release_changes";
+class ScopedPublicationRpcUnavailable extends Error {}
 
 interface VisualReleaseStore {
   listReleases(): Promise<VisualRelease[]>;
@@ -277,7 +280,12 @@ class SupabaseVisualReleaseStore implements VisualReleaseStore {
       },
     });
     if (!response.ok) {
-      throw new Error(`Supabase releases respondio ${response.status}: ${await response.text()}`);
+      const message = await response.text();
+      if (response.status === 404 && pathname === scopedPublicationRpc &&
+          /"code"\s*:\s*"PGRST202"/.test(message)) {
+        throw new ScopedPublicationRpcUnavailable();
+      }
+      throw new Error(`Supabase releases respondio ${response.status}: ${message}`);
     }
     return response;
   }
@@ -456,19 +464,44 @@ class SupabaseVisualReleaseStore implements VisualReleaseStore {
     releaseId: string,
     actorEmail: string,
     action: "published" | "restored",
-    _definitions: VisualDefinitionSummary[],
+    definitions: VisualDefinitionSummary[],
   ) {
-    const response = await this.request(
-      "rpc/visual_catalog_apply_release_changes",
-      {
-        method: "POST",
-        body: JSON.stringify({
-          p_release_id: releaseId,
-          p_actor_email: actorEmail,
-          p_action: action,
-        }),
-      },
-    );
+    const request = {
+      method: "POST",
+      body: JSON.stringify({
+        p_release_id: releaseId,
+        p_actor_email: actorEmail,
+        p_action: action,
+      }),
+    };
+    const response = await this.request(scopedPublicationRpc, request).catch(async (error: unknown) => {
+      if (!(error instanceof ScopedPublicationRpcUnavailable)) {
+        throw error;
+      }
+      const releases = await this.listReleases();
+      const target = releases.find((release) => release.id === releaseId);
+      const activeId = await this.getActiveReleaseId();
+      const active = releases.find((release) => release.id === activeId);
+      const previousIds = new Set([
+        ...(target?.baselineDefinitionIds ?? []),
+        ...(active?.definitionIds ?? []),
+      ]);
+      const changed = definitions.filter((definition) =>
+        target?.changedDefinitionIds.includes(definition.id),
+      );
+      const needsScopedPublication = definitions.some((baseline) =>
+        previousIds.has(baseline.id) && changed.some((definition) =>
+          hasSameVisualDefinitionIdentity(baseline, definition) &&
+          !hasSameTarget(baseline, definition) &&
+          (baseline.seriesId === definition.seriesId ||
+            hasOverlappingProductScope(baseline, definition)),
+        ),
+      );
+      if (needsScopedPublication) {
+        throw new Error("Falta habilitar la publicación por plantilla en Supabase. La candidata se conserva para revisión.");
+      }
+      return this.request("rpc/visual_catalog_apply_release_changes", request);
+    });
     const rows = (await response.json()) as Record<string, unknown>[];
     const [row] = rows;
 
@@ -556,13 +589,24 @@ function mergeChangedDefinitionsIntoSnapshot(
     throw new Error("Una definicion seleccionada no existe.");
   }
   const changes = selected.filter((definition): definition is VisualDefinitionSummary => Boolean(definition));
+  const coveredTemplates = new Map<string, Set<number>>();
+  for (const change of changes) {
+    const identity = getVisualDefinitionIdentityKey(change);
+    const templates = coveredTemplates.get(identity) ?? new Set<number>();
+    change.binding.productTemplateIds.forEach((id) => templates.add(id));
+    coveredTemplates.set(identity, templates);
+  }
   const retained = snapshotDefinitionIds.filter((id) => {
     const current = byId.get(id);
-    return !current || !changes.some(
-      (change) =>
-        current.seriesId === change.seriesId ||
-        hasSameTarget(current, change) ||
-        hasOverlappingGenderScopedTarget(current, change),
+    if (!current) return true;
+    const identity = getVisualDefinitionIdentityKey(current);
+    const replacementTemplates = coveredTemplates.get(identity);
+    const fullyCovered = current.binding.productTemplateIds.every(
+      (templateId) => replacementTemplates?.has(templateId),
+    );
+    return !fullyCovered && !changes.some((change) =>
+      (current.seriesId === change.seriesId && !hasSameVisualDefinitionIdentity(current, change)) ||
+      hasOverlappingGenderScopedTarget(current, change),
     );
   });
   return Array.from(new Set([...retained, ...changes.map((change) => change.id)]));
@@ -661,34 +705,20 @@ export async function createVisualReleaseCandidate(
   const activeReleaseId = await store.getActiveReleaseId();
   const activeRelease = releases.find((release) => release.id === activeReleaseId);
   const baselineDefinitionIds = activeRelease?.definitionIds ?? definitions.filter((definition) => definition.status === "published").map((definition) => definition.id);
-  const baselineDefinitions = baselineDefinitionIds.map((id) => definitions.find((definition) => definition.id === id)).filter((definition): definition is VisualDefinitionSummary => Boolean(definition));
   const selected = changedDefinitions.filter((definition): definition is VisualDefinitionSummary => Boolean(definition));
   const duplicatedTarget = selected.find((definition, index) =>
     selected.some(
       (candidate, candidateIndex) =>
         candidateIndex !== index &&
-        (definition.seriesId === candidate.seriesId || hasSameTarget(definition, candidate)),
+        (definition.seriesId === candidate.seriesId ||
+          (hasSameVisualDefinitionIdentity(definition, candidate) &&
+            hasOverlappingProductScope(definition, candidate))),
     ),
   );
   if (duplicatedTarget) {
     throw new Error(
       `La release contiene mas de una version para ${duplicatedTarget.displayName}. Selecciona solo una.`,
     );
-  }
-  for (const definition of selected) {
-    const overlappingDefinition = baselineDefinitions.find(
-      (baseline) =>
-        hasSameVisualDefinitionIdentity(baseline, definition) &&
-        hasOverlappingProductScope(baseline, definition) &&
-        !hasSameTarget(baseline, definition),
-    );
-    if (overlappingDefinition) {
-      const publishedTemplates = overlappingDefinition.binding.productTemplateIds;
-      const selectedTemplates = definition.binding.productTemplateIds;
-      throw new Error(
-        `${definition.displayName} v${definition.version} usa las plantillas ${selectedTemplates.join(", ")}. La versión publicada usa ${publishedTemplates.join(", ")}. Clona la corrección y usa las plantillas publicadas en «Plantillas donde aplica».`,
-      );
-    }
   }
   const now = new Date().toISOString();
   const release = visualReleaseSchema.parse({

@@ -193,25 +193,36 @@ export type VisualDefinitionSummary = z.infer<
   typeof visualDefinitionSummarySchema
 >;
 
-export function hasSameVisualDefinitionIdentity(
-  left: VisualDefinitionSummary,
-  right: VisualDefinitionSummary,
-) {
-  const conditions = (definition: VisualDefinitionSummary) =>
-    JSON.stringify(definition.activationConditions.map((condition) => ({
+type VisualDefinitionIdentity = Pick<
+  VisualDefinitionSummary,
+  "slot" | "layer" | "binding" | "activationConditions"
+>;
+
+export function getVisualDefinitionIdentityKey(definition: VisualDefinitionIdentity) {
+  const conditions = definition.activationConditions
+    .map((condition) => ({
       attributeId: condition.attributeId,
       sourceValueIds: [...condition.sourceValueIds].sort((a, b) => a - b),
-    })).sort((a, b) =>
+    }))
+    .sort((a, b) =>
       a.attributeId - b.attributeId ||
       JSON.stringify(a.sourceValueIds).localeCompare(JSON.stringify(b.sourceValueIds)),
-    ));
+    );
 
-  return left.slot === right.slot &&
-    left.layer === right.layer &&
-    left.binding.attributeId === right.binding.attributeId &&
-    (left.binding.sourceValueId ?? left.binding.valueId) ===
-      (right.binding.sourceValueId ?? right.binding.valueId) &&
-    conditions(left) === conditions(right);
+  return JSON.stringify([
+    definition.slot,
+    definition.layer,
+    definition.binding.attributeId,
+    definition.binding.sourceValueId ?? definition.binding.valueId,
+    conditions,
+  ]);
+}
+
+export function hasSameVisualDefinitionIdentity(
+  left: VisualDefinitionIdentity,
+  right: VisualDefinitionIdentity,
+) {
+  return getVisualDefinitionIdentityKey(left) === getVisualDefinitionIdentityKey(right);
 }
 
 export const visualDefinitionSchema = visualDefinitionSummarySchema.extend({

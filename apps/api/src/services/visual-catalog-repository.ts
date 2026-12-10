@@ -4,6 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 import {
   activeVisualDefinitionSchema,
+  getVisualDefinitionIdentityKey,
   visualCatalogAuditEventSchema,
   visualDefinitionMutationSchema,
   visualDefinitionSchema,
@@ -902,6 +903,43 @@ export async function listVisualCatalogAuditEvents(env: Partial<AppEnv>) {
   return await getStore(env).listAuditEvents();
 }
 
+function resolveVisualDefinitionsForTemplate(
+  definitions: StoredVisualDefinition[],
+  releaseDefinitionIds: string[],
+  templateId: number,
+) {
+  const definitionsById = new Map(definitions.map((definition) => [definition.id, definition]));
+  const scopesByIdentity = new Map<string, {
+    firstScope: string;
+    hasDistinctScopes: boolean;
+    latestApplicableId?: string;
+  }>();
+  for (const id of releaseDefinitionIds) {
+    const definition = definitionsById.get(id);
+    if (!definition) continue;
+
+    const identity = getVisualDefinitionIdentityKey(definition);
+    const templateIds = definition.binding.productTemplateIds;
+    const scope = [...templateIds].sort((a, b) => a - b).join(",");
+    const group = scopesByIdentity.get(identity) ?? {
+      firstScope: scope,
+      hasDistinctScopes: false,
+    };
+    group.hasDistinctScopes ||= group.firstScope !== scope;
+    if (templateIds.includes(templateId)) {
+      group.latestApplicableId = id;
+    }
+    scopesByIdentity.set(identity, group);
+  }
+
+  // Releases put explicit changes last. Save only the resolved revision in
+  // each affected identity so historical attachments can keep using their pins.
+  return definitions.filter((definition) => {
+    const group = scopesByIdentity.get(getVisualDefinitionIdentityKey(definition));
+    return !group?.hasDistinctScopes || group.latestApplicableId === definition.id;
+  });
+}
+
 export async function loadActiveVisualDefinitions(
   env: Partial<AppEnv>,
   productTemplateId: number,
@@ -933,7 +971,7 @@ export async function loadActiveVisualDefinitions(
     }
   }
 
-  const activeMetadata = definitions.filter((definition) => {
+  const requestedDefinitions = definitions.filter((definition) => {
     if (pinnedIds) {
       return pinnedIds.has(definition.id);
     }
@@ -947,6 +985,9 @@ export async function loadActiveVisualDefinitions(
       definition.binding.productTemplateIds.includes(productTemplateId)
     );
   });
+  const activeMetadata = !pinnedIds && releaseDefinitionIds
+    ? resolveVisualDefinitionsForTemplate(requestedDefinitions, releaseDefinitionIds, productTemplateId)
+    : requestedDefinitions;
 
   const sharedCalibration = activeMetadata.some((definition) => definition.slot === "neck")
     ? await readSharedSleeveTabs(store, definitions)
