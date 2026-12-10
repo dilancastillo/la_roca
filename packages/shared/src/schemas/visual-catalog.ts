@@ -193,6 +193,27 @@ export type VisualDefinitionSummary = z.infer<
   typeof visualDefinitionSummarySchema
 >;
 
+export function hasSameVisualDefinitionIdentity(
+  left: VisualDefinitionSummary,
+  right: VisualDefinitionSummary,
+) {
+  const conditions = (definition: VisualDefinitionSummary) =>
+    JSON.stringify(definition.activationConditions.map((condition) => ({
+      attributeId: condition.attributeId,
+      sourceValueIds: [...condition.sourceValueIds].sort((a, b) => a - b),
+    })).sort((a, b) =>
+      a.attributeId - b.attributeId ||
+      JSON.stringify(a.sourceValueIds).localeCompare(JSON.stringify(b.sourceValueIds)),
+    ));
+
+  return left.slot === right.slot &&
+    left.layer === right.layer &&
+    left.binding.attributeId === right.binding.attributeId &&
+    (left.binding.sourceValueId ?? left.binding.valueId) ===
+      (right.binding.sourceValueId ?? right.binding.valueId) &&
+    conditions(left) === conditions(right);
+}
+
 export const visualDefinitionSchema = visualDefinitionSummarySchema.extend({
   originalSvg: z.string().min(1),
   normalizedSvg: z.string().min(1),

@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import {
+  hasSameVisualDefinitionIdentity,
   visualReleaseAuditEventSchema,
   visualReleaseChecklistMutationSchema,
   visualReleaseCreateSchema,
@@ -485,31 +486,10 @@ function getStore(env: Partial<AppEnv>): VisualReleaseStore {
     : new FileVisualReleaseStore(env);
 }
 
-function normalizeConditions(definition: VisualDefinitionSummary) {
-  return JSON.stringify(definition.activationConditions.map((condition) => ({
-    attributeId: condition.attributeId,
-    sourceValueIds: [...condition.sourceValueIds].sort((a, b) => a - b),
-  })).sort((a, b) =>
-    a.attributeId - b.attributeId ||
-    JSON.stringify(a.sourceValueIds).localeCompare(JSON.stringify(b.sourceValueIds)),
-  ));
-}
-
-function hasSameVisualIdentity(
-  left: VisualDefinitionSummary,
-  right: VisualDefinitionSummary,
-) {
-  return left.slot === right.slot &&
-    left.layer === right.layer &&
-    left.binding.attributeId === right.binding.attributeId &&
-    (left.binding.sourceValueId ?? left.binding.valueId) === (right.binding.sourceValueId ?? right.binding.valueId) &&
-    normalizeConditions(left) === normalizeConditions(right);
-}
-
 function hasSameTarget(left: VisualDefinitionSummary, right: VisualDefinitionSummary) {
   const leftProducts = [...left.binding.productTemplateIds].sort((a, b) => a - b);
   const rightProducts = [...right.binding.productTemplateIds].sort((a, b) => a - b);
-  return hasSameVisualIdentity(left, right) &&
+  return hasSameVisualDefinitionIdentity(left, right) &&
     JSON.stringify(leftProducts) === JSON.stringify(rightProducts);
 }
 
@@ -695,18 +675,20 @@ export async function createVisualReleaseCandidate(
       `La release contiene mas de una version para ${duplicatedTarget.displayName}. Selecciona solo una.`,
     );
   }
-  const unsafeScopeChange = selected.find((definition) =>
-    baselineDefinitions.some(
+  for (const definition of selected) {
+    const overlappingDefinition = baselineDefinitions.find(
       (baseline) =>
-        hasSameVisualIdentity(baseline, definition) &&
+        hasSameVisualDefinitionIdentity(baseline, definition) &&
         hasOverlappingProductScope(baseline, definition) &&
         !hasSameTarget(baseline, definition),
-    ),
-  );
-  if (unsafeScopeChange) {
-    throw new Error(
-      `La version ${unsafeScopeChange.displayName} cambia parcialmente las plantillas del componente anterior. Conserva exactamente el mismo alcance o crea versiones separadas antes de publicar.`,
     );
+    if (overlappingDefinition) {
+      const publishedTemplates = overlappingDefinition.binding.productTemplateIds;
+      const selectedTemplates = definition.binding.productTemplateIds;
+      throw new Error(
+        `${definition.displayName} v${definition.version} usa las plantillas ${selectedTemplates.join(", ")}. La versión publicada usa ${publishedTemplates.join(", ")}. Clona la corrección y usa las plantillas publicadas en «Plantillas donde aplica».`,
+      );
+    }
   }
   const now = new Date().toISOString();
   const release = visualReleaseSchema.parse({

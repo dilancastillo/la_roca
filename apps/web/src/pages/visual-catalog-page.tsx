@@ -9,6 +9,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import {
+  hasSameVisualDefinitionIdentity,
   VISUAL_CATALOG_SVG_MAX_BYTES,
   type VisualActivationCondition,
   type VisualCatalogOdooAttribute,
@@ -320,7 +321,7 @@ function getPreviewReferenceAsset(
 }
 
 function findSourceValueId(
-  definition: VisualDefinition,
+  definition: Pick<VisualDefinitionSummary, "binding">,
   products: VisualCatalogProduct[],
 ) {
   if (definition.binding.sourceValueId) {
@@ -797,6 +798,30 @@ export function VisualCatalogPage() {
       ),
     [compatibleProducts, selectedProductIds],
   );
+  const editedDefinition = editingDefinitionId
+    ? definitions.find((definition) => definition.id === editingDefinitionId)
+    : undefined;
+  const publishedDefinitionIds = releases.find(
+    (release) => release.id === activeReleaseId,
+  )?.definitionIds;
+  const matchingPublishedDefinitions = editedDefinition?.status === "draft" && publishedDefinitionIds
+    ? definitions.filter((definition) =>
+        publishedDefinitionIds.includes(definition.id) &&
+        hasSameVisualDefinitionIdentity(definition, editedDefinition),
+      )
+    : [];
+  const [publishedDefinition] = matchingPublishedDefinitions;
+  const publishedTemplateIds = publishedDefinition?.binding.productTemplateIds;
+  const canReusePublishedTemplates = editedDefinition &&
+    matchingPublishedDefinitions.length === 1 && publishedTemplateIds &&
+    editedDefinition.slot === slot && editedDefinition.layer === layer &&
+    editedDefinition.binding.attributeId === attributeId &&
+    findSourceValueId(editedDefinition, compatibleProducts) === valueSourceId &&
+    !hasSameProductScope(publishedTemplateIds, selectedProductIds) &&
+    getDefinitionOdooIssues({
+      ...editedDefinition,
+      binding: { ...editedDefinition.binding, productTemplateIds: publishedTemplateIds },
+    }, compatibleProducts).length === 0;
   const commonAttributes = useMemo(
     () => getCommonAttributes(selectedProducts),
     [selectedProducts],
@@ -1588,9 +1613,6 @@ export function VisualCatalogPage() {
         normalizedSvg: indexedSvg.normalizedSvg,
         runtimeSvg,
       };
-      const editedDefinition = editingDefinitionId
-        ? definitions.find((definition) => definition.id === editingDefinitionId)
-        : undefined;
       const editedDefinitionHasGender = Boolean(
         editedDefinition?.activationConditions.some(
           isGenderActivationCondition,
@@ -1863,6 +1885,15 @@ export function VisualCatalogPage() {
               </label>
               <fieldset className="catalog-product-picker">
                 <legend>Plantillas donde aplica</legend>
+                {canReusePublishedTemplates && publishedTemplateIds ? (
+                  <button
+                    type="button"
+                    className="secondary-button secondary-button--compact"
+                    onClick={() => setSelectedProductIds([...publishedTemplateIds])}
+                  >
+                    Usar plantillas publicadas ({publishedTemplateIds.join(", ")})
+                  </button>
+                ) : null}
                 {compatibleProducts.map((product) => (
                   <label key={product.id}>
                     <input

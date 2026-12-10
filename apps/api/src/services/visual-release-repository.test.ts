@@ -675,4 +675,55 @@ describe("visual release repository", () => {
     expect(release.definitionIds).not.toContain(original.id);
   });
 
+  it("permite corregir un cuello al recuperar las plantillas publicadas", async () => {
+    const binding = { ...mutation.binding, sourceValueId: 9813, valueId: 9813 };
+    const womanInput = {
+      ...mutation,
+      displayName: "V - DIVIDIDO",
+      binding,
+      activationConditions: [
+        { attributeId: 142, attributeName: "Género", sourceValueIds: [532], valueNames: ["Mujer"] },
+      ],
+    };
+    const woman = await approveDefinition(womanInput);
+    const man = await approveDefinition({
+      ...womanInput,
+      activationConditions: [
+        { attributeId: 142, attributeName: "Género", sourceValueIds: [531], valueNames: ["Hombre"] },
+      ],
+    });
+    const active = await makeActiveRelease("V - DIVIDIDO vigente", [woman.id, man.id]);
+    const draft = await cloneVisualDefinition(env, woman.id, actorEmail);
+    const edited = await updateVisualDefinition(env, draft.id, {
+      ...womanInput,
+      binding: { ...binding, productTemplateIds: [5] },
+      runtimeSvg: '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0L20 20" fill="__VC_BASE_COLOR__"/></svg>',
+    }, actorEmail);
+    await submitVisualDefinition(env, edited.id, actorEmail);
+    const narrowed = await approveVisualDefinition(env, edited.id, actorEmail);
+    await expect(createVisualReleaseCandidate(
+      env,
+      { displayName: "V - DIVIDIDO con una plantilla", notes: "", changedDefinitionIds: [narrowed.id] },
+      await listVisualDefinitions(env),
+      actorEmail,
+    )).rejects.toThrow("usa las plantillas 5. La versión publicada usa 5, 7");
+
+    const recoveryDraft = await cloneVisualDefinition(env, narrowed.id, actorEmail);
+    const recovered = await updateVisualDefinition(env, recoveryDraft.id, {
+      ...recoveryDraft,
+      binding: { ...narrowed.binding, productTemplateIds: woman.binding.productTemplateIds },
+    }, actorEmail);
+    await submitVisualDefinition(env, recovered.id, actorEmail);
+    const approved = await approveVisualDefinition(env, recovered.id, actorEmail);
+    expect(approved.runtimeSvg).toBe(narrowed.runtimeSvg);
+    const candidate = await makeApprovedCandidate("Corrección V - DIVIDIDO Mujer", [approved.id]);
+
+    expect((await getActiveVisualRelease(env))?.id).toBe(active.id);
+    expect(await getVisualReleaseCandidatePreviewDefinitionIds(env, candidate.id))
+      .toEqual(expect.arrayContaining([approved.id, man.id]));
+    const released = await publishVisualRelease(env, candidate.id, actorEmail);
+    expect(released.definitionIds).toEqual(expect.arrayContaining([approved.id, man.id]));
+    expect(released.definitionIds).not.toContain(woman.id);
+    expect(released.definitionIds).not.toContain(narrowed.id);
+  });
 });
