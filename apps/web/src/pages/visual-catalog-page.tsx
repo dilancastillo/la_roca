@@ -936,9 +936,10 @@ export function VisualCatalogPage() {
         ? buildSelectableSvgMarkup(
             indexedSvg.normalizedSvg,
             selectedElementIds,
+            highlightedElementId,
           )
         : "",
-    [indexedSvg, selectedElementIds],
+    [indexedSvg, selectedElementIds, highlightedElementId],
   );
   const runtimePreviewSrc = useMemo(() => {
     if (!indexedSvg || selectedElementIds.length === 0) {

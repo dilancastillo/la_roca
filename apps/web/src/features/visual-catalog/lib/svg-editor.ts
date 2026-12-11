@@ -204,15 +204,23 @@ export function indexVisualSvg(svgText: string): IndexedVisualSvg {
 export function buildSelectableSvgMarkup(
   normalizedSvg: string,
   selectedElementIds: string[],
+  activeElementId: string | null = null,
 ) {
   const document = parseSvg(normalizedSvg);
   const selectedIds = new Set(selectedElementIds);
 
   document.querySelectorAll<SVGElement>("[data-vc-id]").forEach((element) => {
-    if (selectedIds.has(element.dataset.vcId ?? "")) {
+    const elementId = element.dataset.vcId ?? "";
+    const isSelected = selectedIds.has(elementId);
+    if (isSelected) {
       element.setAttribute("data-vc-selected", "true");
     } else {
       element.removeAttribute("data-vc-selected");
+    }
+    if (isSelected && elementId === activeElementId) {
+      element.setAttribute("data-vc-active", "true");
+    } else {
+      element.removeAttribute("data-vc-active");
     }
   });
 
@@ -510,6 +518,7 @@ export function buildRuntimeVisualSvg({
       );
       paintedElement.removeAttribute("data-vc-id");
       paintedElement.removeAttribute("data-vc-selected");
+      paintedElement.removeAttribute("data-vc-active");
     }
   });
 

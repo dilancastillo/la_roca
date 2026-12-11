@@ -1868,6 +1868,13 @@ main {
     drop-shadow(0 -2px 0 #00a2b2);
 }
 
+.visual-source-canvas [data-vc-active="true"] {
+  filter:
+    drop-shadow(0 0 2px #39ff14)
+    drop-shadow(0 0 4px #39ff14);
+  animation: visual-selection-blink 720ms ease-in-out infinite;
+}
+
 .visual-preview-panel {
   min-width: 0;
   border-left: 1px solid #cfd9e1;
@@ -1895,10 +1902,10 @@ main {
 
 .visual-runtime-preview .visual-runtime-preview__highlight {
   pointer-events: none;
-  animation: visual-runtime-highlight-blink 720ms ease-in-out infinite;
+  animation: visual-selection-blink 720ms ease-in-out infinite;
 }
 
-@keyframes visual-runtime-highlight-blink {
+@keyframes visual-selection-blink {
   0%,
   100% {
     opacity: 1;
@@ -1910,6 +1917,7 @@ main {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .visual-source-canvas [data-vc-active="true"],
   .visual-runtime-preview .visual-runtime-preview__highlight {
     animation: none;
   }

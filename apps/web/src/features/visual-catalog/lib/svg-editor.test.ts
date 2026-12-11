@@ -67,6 +67,19 @@ describe("svg-editor", () => {
     ).toBe(false);
   });
 
+  it("resalta en el lienzo solo el elemento activo y retira el resaltado anterior", () => {
+    const { normalizedSvg } = indexVisualSvg(SOURCE_SVG);
+    const selection = ["trim", "body"];
+    const parser = new DOMParser();
+    const first = buildSelectableSvgMarkup(normalizedSvg, selection, "trim");
+    const active = (markup: string) => Array.from(parser.parseFromString(markup, "image/svg+xml")
+      .querySelectorAll('[data-vc-active="true"]'), (element) => element.getAttribute("data-vc-id"));
+
+    expect(active(first)).toEqual(["trim"]);
+    expect(active(buildSelectableSvgMarkup(first, selection, "body"))).toEqual(["body"]);
+    expect(active(buildSelectableSvgMarkup(first, ["body"], "trim"))).toEqual([]);
+  });
+
   it("extrae solo la seleccion, aplica tokens y crea el lienzo canonico", () => {
     const indexed = indexVisualSvg(SOURCE_SVG);
     const runtimeSvg = buildRuntimeVisualSvg({
