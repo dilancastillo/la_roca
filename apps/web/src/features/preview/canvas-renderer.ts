@@ -4243,7 +4243,11 @@ async function drawChestPocketOverlay(
 
   if (fillSrc && trimColors.fill) {
     const fillCanvas = await createRasterCanvas(fillSrc, placementSrc);
-    context.drawImage(recolorCanvasInk(fillCanvas, trimColors.fill), 0, 0);
+    const coloredFill = recolorCanvasInk(fillCanvas, trimColors.fill);
+    // Alinea los extremos con la expansión horizontal de los vivos lineales.
+    for (let x = -COLLAR_TRIM_EXPANSION_RADIUS; x <= COLLAR_TRIM_EXPANSION_RADIUS; x += 1) {
+      context.drawImage(coloredFill, x, 0);
+    }
   }
 
   const sectionTrimOverlays = getChestPocketSectionTrimOverlays(sourceSrc);

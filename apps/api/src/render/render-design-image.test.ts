@@ -1976,6 +1976,7 @@ describe("renderDesignImage", () => {
         chestPocketAssetPath,
         trimSections: [],
       };
+      const trimColorHex = "#f4c7cc";
       const withoutFill = await readRawPng(
         await renderDesignImage(pocketScene),
       );
@@ -1988,26 +1989,57 @@ describe("renderDesignImage", () => {
               role: "chestPocket",
               key: "bolsillo-pecho-relleno",
               label: "Bolsillo pecho relleno",
-              colorHex: "#f4c7cc",
+              colorHex: trimColorHex,
             },
           ],
         }),
       );
 
+      const withHorizontalTrims = await readRawPng(
+        await renderDesignImage({
+          ...pocketScene,
+          trimSections: [
+            {
+              valueId: 7040,
+              role: "chestPocket",
+              key: "bolsillo-pecho-superior",
+              label: "Bolsillo pecho superior",
+              colorHex: trimColorHex,
+            },
+            {
+              valueId: 7041,
+              role: "chestPocket",
+              key: "bolsillo-pecho-inferior",
+              label: "Bolsillo pecho inferior",
+              colorHex: trimColorHex,
+            },
+          ],
+        }),
+      );
       const fillBounds = getPastelPinkPixelBounds(
         withFill.data,
         withFill.info.width,
         withFill.info.height,
       );
+      const horizontalTrimBounds = getPastelPinkPixelBounds(
+        withHorizontalTrims.data,
+        withHorizontalTrims.info.width,
+        withHorizontalTrims.info.height,
+      );
 
+      expect(horizontalTrimBounds).toBeDefined();
       expect(fillBounds?.count).toBeGreaterThan(1000);
+      expect(Math.abs(fillBounds!.minX - horizontalTrimBounds!.minX))
+        .toBeLessThanOrEqual(1);
+      expect(Math.abs(fillBounds!.maxX - horizontalTrimBounds!.maxX))
+        .toBeLessThanOrEqual(1);
       expect(fillBounds?.minY ?? 0).toBeGreaterThan(300);
       expect(fillBounds?.maxY ?? Number.MAX_SAFE_INTEGER).toBeLessThan(500);
       expect(
         countDifferentPixels(withoutFill.data, withFill.data),
       ).toBeGreaterThan(1000);
     },
-    20000,
+    45000,
   );
 
   it("superpone las lineas de Pespunte del pantalon sobre la base liza", async () => {
