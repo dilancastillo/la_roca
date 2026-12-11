@@ -178,6 +178,28 @@ describe("svg-editor", () => {
     expect(runtimeSvg).not.toContain('data-vc-safe-trim-fill="true"');
   });
 
+  it("conserva las áreas de Corel y los tokens de guardado aunque un path relleno no tenga Z", () => {
+    const indexed = indexVisualSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21590 27940">
+      <style>.fil2{fill:#111111}.str2{stroke-width:91.72;fill:none}</style>
+      <path id="marca" class="str2" d="M30 30L40 40"/>
+      <path id="area" class="fil2" d="M30 200H600V400H30"/>
+      <polygon id="poligono" class="fil2" points="31,200 601,200 601,400 31,400"/>
+    </svg>`);
+    const fill = { mode: "trim_fill" as const, trimSourceValueId: 635, visibilityConditions: [] };
+    const runtime = buildRuntimeVisualSvg({
+      normalizedSvg: indexed.normalizedSvg,
+      selectedElementIds: ["marca", "area", "poligono"],
+      elementPaints: { marca: fill, area: fill, poligono: fill },
+      placement: { targetWidth: 1080, targetHeight: 1350, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 },
+      useAuthoredTrimGeometry: true,
+    });
+    expect(runtime.match(/__VC_TRIM_FILL_635__/g)).toHaveLength(3);
+    expect(runtime).toMatch(/id="marca"[^>]*stroke:__VC_TRIM_FILL_635__/);
+    expect(runtime).toMatch(/id="area"[^>]*fill:__VC_TRIM_FILL_635__/);
+    expect(runtime).toContain('d="M30 200H600V400H30"');
+    expect(runtime.match(/data-vc-safe-trim-fill="true"/g)).toHaveLength(2);
+  });
+
   it("corrige en laboratorio un runtime moderno ya guardado con path abierto", () => {
     const definition = {
       id: "open-neck-trim",

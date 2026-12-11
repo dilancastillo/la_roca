@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { CONFIGURATOR_VALUE_IDS } from "@repo/shared/configurator-id-rules";
 import {
   hasSameVisualDefinitionIdentity,
   VISUAL_CATALOG_SVG_MAX_BYTES,
@@ -926,6 +927,9 @@ export function VisualCatalogPage() {
   const effectiveRenderMode: VisualRenderMode =
     canReplaceBase ? renderMode : "overlay";
   const uploadedSilhouetteIsActive = effectiveRenderMode === "replace_base";
+  const useAuthoredTrimGeometry = slot === "neck" &&
+    referenceSilhouette === "woman" &&
+    selectedValue?.sourceValueId === CONFIGURATOR_VALUE_IDS.vDividedNeck;
   const selectableMarkup = useMemo(
     () =>
       indexedSvg
@@ -951,12 +955,13 @@ export function VisualCatalogPage() {
           allowIncompletePaints: true,
           renderMode: effectiveRenderMode,
           trimFillCompatibility,
+          useAuthoredTrimGeometry,
         }),
       );
     } catch {
       return "";
     }
-  }, [effectiveRenderMode, elementPaints, indexedSvg, placement, selectedElementIds, trimFillCompatibility]);
+  }, [effectiveRenderMode, elementPaints, indexedSvg, placement, selectedElementIds, trimFillCompatibility, useAuthoredTrimGeometry]);
   // Un SVG Hombre completo se previsualiza tal cual fue cargado. No se recorta ni
   // se combina con una silueta Mujer: esa composición fue la causa de sisas
   // deformadas y ya no representa el render real del laboratorio.
@@ -1049,12 +1054,16 @@ export function VisualCatalogPage() {
         },
         placement,
         trimFillCompatibility,
+        useAuthoredTrimGeometry,
       });
       const highlightChannel =
-        activePaint.mode === "base_fill" || activePaint.mode === "trim_fill"
+        activePaint.mode === "base_fill" ||
+          (activePaint.mode === "trim_fill" &&
+            (!useAuthoredTrimGeometry || highlightSvg.includes("fill:__VC_TRIM_FILL_")))
           ? "fill"
           : activePaint.mode === "base_stroke" ||
-              activePaint.mode === "outline"
+              activePaint.mode === "outline" ||
+              activePaint.mode === "trim_fill"
             ? "stroke"
             : activePaint.mode === "trim_stroke"
               ? highlightSvg.includes("fill:__VC_TRIM_STROKE_")
@@ -1075,6 +1084,7 @@ export function VisualCatalogPage() {
     placement,
     selectedElementIds,
     trimFillCompatibility,
+    useAuthoredTrimGeometry,
   ]);
   // La capa de selección usa la misma geometría íntegra que el SVG cargado.
   const displayedRuntimeHighlightSrc = runtimeHighlightSrc;
@@ -1589,6 +1599,7 @@ export function VisualCatalogPage() {
         placement,
         renderMode: effectiveRenderMode,
         trimFillCompatibility,
+        useAuthoredTrimGeometry,
       });
       const mutation = {
         displayName: displayName.trim() || selectedValue.name,

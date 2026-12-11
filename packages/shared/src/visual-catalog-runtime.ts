@@ -1,10 +1,18 @@
 import type { ConfiguratorSession } from "./schemas/configurator.js";
+import { CONFIGURATOR_VALUE_IDS } from "./configurator-id-rules.js";
 import type {
   ActiveVisualDefinition,
   VisualActivationCondition,
   VisualPlacement,
   VisualSlot,
 } from "./schemas/visual-catalog.js";
+import {
+  getAuthoredStrokeWidths,
+  getAuthoredTrimFallbackScale,
+  preserveAuthoredTrimFills,
+} from "./svg-trim-geometry.js";
+
+export { preserveAuthoredTrimFills } from "./svg-trim-geometry.js";
 
 export type VisualRuntimeTrimSection = {
   valueId: number;
@@ -256,6 +264,7 @@ function replaceTrimColorTokens(
   runtimeSvg: string,
   trimSections: VisualRuntimeTrimSection[],
   preserveUnselectedTrimStrokes = false,
+  preserveAuthoredTrimWidth = false,
 ) {
   return runtimeSvg
     .replace(
@@ -278,7 +287,7 @@ function replaceTrimColorTokens(
           // blanco, el grosor de contorno heredado (3px) deja que se vea el
           // color de la prenda a través del vivo. Reforzamos únicamente ese
           // trazo blanco; los vivos rellenos siguen usando su fill original.
-          if (property === "stroke" && isNearWhiteColor(color)) {
+          if (property === "stroke" && !preserveAuthoredTrimWidth && isNearWhiteColor(color)) {
             return `${property}:${color}${important ?? ""};stroke-width:${LINEAR_TRIM_MAIN_WIDTH}px!important;stroke-linecap:round!important;stroke-linejoin:round!important;`;
           }
           return `${property}:${color}${important ?? ""};`;
@@ -541,7 +550,7 @@ function normalizeThinPolygonVisualStrokes(runtimeSvg: string) {
   });
 }
 
-function normalizeNeckVectorStrokeWidths(runtimeSvg: string) {
+function normalizeNeckVectorStrokeWidths(runtimeSvg: string, preserveAuthoredTrimWidth: boolean) {
   // Un cuello del Editor ya identifica explícitamente sus líneas con los
   // token `outline` o un vivo marcado explícitamente. Solo esas líneas
   // semánticas pueden reforzarse: un
@@ -550,6 +559,9 @@ function normalizeNeckVectorStrokeWidths(runtimeSvg: string) {
   return runtimeSvg.replace(
     /<(path|rect|circle|ellipse|line|polyline|polygon|use)\b[^>]*(?:__VC_OUTLINE_COLOR__|__VC_TRIM_(?:FILL|STROKE)_\d+__)[^>]*>/gi,
     (elementMarkup) => {
+      if (preserveAuthoredTrimWidth && /__VC_TRIM_(?:FILL|STROKE)_\d+__/.test(elementMarkup)) {
+        return elementMarkup;
+      }
       const strokeStyle =
         "stroke-width:3px!important;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;";
       const styleMatch = elementMarkup.match(/\bstyle=("([^"]*)"|'([^']*)')/i);
@@ -624,6 +636,7 @@ function replaceLinearTrimStrokeToken(markup: string, stroke: string) {
 function addLinearTrimTexture(
   runtimeSvg: string,
   trimSections: VisualRuntimeTrimSection[],
+  preserveAuthoredTrimWidth: boolean,
 ) {
   // Un SVG puede serializar sus geometrías como `<path />` o como
   // `<path></path>`. El editor conserva ambos formatos según el archivo de
@@ -631,10 +644,12 @@ function addLinearTrimTexture(
   // lineal blanco perdiera su arista de contraste al volver a abrirlo.
   const geometryElement =
     /<(path|line|polyline|polygon|rect|circle|ellipse)\b[^>]*stroke:__VC_TRIM_STROKE_(\d+)__[^>]*?(?:\/>|>[\s\S]*?<\/\1\s*>)/gi;
+  const authoredWidths = preserveAuthoredTrimWidth ? getAuthoredStrokeWidths(runtimeSvg) : undefined;
+  const fallbackScale = preserveAuthoredTrimWidth ? getAuthoredTrimFallbackScale(runtimeSvg) : 1;
 
   return runtimeSvg.replace(
     geometryElement,
-    (markup, _tagName: string, sourceValueId: string) => {
+    (markup, _tagName: string, sourceValueId: string, offset: number) => {
       if (markup.includes('data-vc-linear-trim-polygon="true"')) {
         return markup;
       }
@@ -653,22 +668,30 @@ function addLinearTrimTexture(
         ? ` style="display:${visibility[1]}${visibility[2] ?? ""};"`
         : "";
       const cleanMarkup = visibility ? markup.replace(visibility[0], "") : markup;
-      const commonStyle =
-        "fill:none!important;vector-effect:non-scaling-stroke;stroke-linecap:round!important;stroke-linejoin:round!important;";
+      const commonStyle = preserveAuthoredTrimWidth
+        ? "fill:none!important;"
+        : "fill:none!important;vector-effect:non-scaling-stroke;stroke-linecap:round!important;stroke-linejoin:round!important;";
+      const authoredWidth = authoredWidths?.get(offset);
+      const fallbackWidth = LINEAR_TRIM_MAIN_WIDTH / fallbackScale;
+      const mainWidth = authoredWidth ? "" : `stroke-width:${fallbackWidth}px!important;`;
+      const authoredLength = authoredWidth?.match(/^([+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(px|mm|cm|in|pt|pc|em|ex|%)?$/i);
+      const contrastWidth = authoredLength
+        ? `${Number(authoredLength[1]) * (NEAR_WHITE_LINEAR_TRIM_OUTLINE_WIDTH / LINEAR_TRIM_MAIN_WIDTH)}${authoredLength[2] ?? "px"}`
+        : authoredWidth ? undefined : `${NEAR_WHITE_LINEAR_TRIM_OUTLINE_WIDTH / fallbackScale}px`;
       const main = appendInlineSvgStyle(
         replaceLinearTrimStrokeToken(cleanMarkup, trimColor),
-        `${commonStyle}stroke-width:${LINEAR_TRIM_MAIN_WIDTH}px!important;`,
+        commonStyle + mainWidth,
       );
       // El blanco sí se conserva como blanco, pero necesita una arista oscura
       // para no desaparecer sobre una silueta clara. Esta capa solo existe en
       // vivos lineales: nunca se aplica a vivos rellenos.
-      const outline = isNearWhiteColor(trimColor)
+      const outline = contrastWidth && isNearWhiteColor(trimColor)
         ? appendInlineSvgStyle(
             replaceLinearTrimStrokeToken(
               cleanMarkup,
               NEAR_WHITE_LINEAR_TRIM_OUTLINE_COLOR,
             ),
-            `${commonStyle}stroke-width:${NEAR_WHITE_LINEAR_TRIM_OUTLINE_WIDTH}px!important;`,
+            `${commonStyle}stroke-width:${contrastWidth}!important;`,
           )
         : "";
       return `<g data-vc-linear-trim-texture="cord"${visibilityStyle}>${outline}${main}</g>`;
@@ -892,10 +915,22 @@ export function materializeVisualDefinitionSvg(
     selectedValueIds: Record<string, number[]>;
   },
 ) {
+  const preserveAuthoredTrimWidth = definition.slot === "neck" &&
+    (definition.binding.sourceValueId ?? definition.binding.valueId) === CONFIGURATOR_VALUE_IDS.vDividedNeck &&
+    definition.activationConditions.some((condition) =>
+      normalize(condition.attributeName) === "genero" &&
+      (condition.sourceValueIds.some((id) => CONFIGURATOR_VALUE_IDS.woman.some((womanId) => womanId === id)) ||
+        condition.valueNames.some((name) => normalize(name) === "mujer")),
+    );
   const usesModernTrimFills = usesModernTrimFillSemantics(
     definition.runtimeSvg,
   );
   let runtimeSvg = normalizeImpossibleLinePaints(definition.runtimeSvg);
+  if (preserveAuthoredTrimWidth) {
+    runtimeSvg = preserveAuthoredTrimFills(runtimeSvg, (sourceValueId) =>
+      Boolean(getTrimColor(trimSections, sourceValueId)),
+    );
+  }
 
   // El blanco literal de los bolsillos históricos es el fondo de la tela.
   // Resolverlo antes de los tokens conserva los vivos blancos seleccionados.
@@ -908,11 +943,16 @@ export function materializeVisualDefinitionSvg(
   if (usesModernTrimFills) {
     runtimeSvg = normalizeUnfilledTrimAreas(runtimeSvg);
   }
+  if (preserveAuthoredTrimWidth) {
+    // Older editor versions can store a stroke with a fill token so the
+    // persisted definition still matches the selected paint mode.
+    runtimeSvg = runtimeSvg.replace(/stroke:__VC_TRIM_FILL_(\d+)__/g, "stroke:__VC_TRIM_STROKE_$1__");
+  }
 
   runtimeSvg = normalizeThinPolygonVisualStrokes(runtimeSvg);
 
   if (definition.slot === "neck") {
-    runtimeSvg = normalizeNeckVectorStrokeWidths(runtimeSvg);
+    runtimeSvg = normalizeNeckVectorStrokeWidths(runtimeSvg, preserveAuthoredTrimWidth);
     // Esta regla es exclusiva de cuellos dinámicos: los demás componentes
     // pueden tener áreas vacías intencionales y no deben recibir color base.
     if (usesModernTrimFills) {
@@ -935,6 +975,7 @@ export function materializeVisualDefinitionSvg(
   runtimeSvg = addLinearTrimTexture(
     runtimeSvg,
     trimSections,
+    preserveAuthoredTrimWidth,
   );
 
   definition.selectedElementIds.forEach((elementId, index) => {
@@ -961,6 +1002,7 @@ export function materializeVisualDefinitionSvg(
       .replaceAll("__VC_OUTLINE_COLOR__", "#111827"),
     trimSections,
     replacesBaseSilhouette(definition),
+    preserveAuthoredTrimWidth,
   );
 
   const coloredSvg = svg.replace(/<svg\b/i, '<svg data-vc-preserve-white="true"');

@@ -6,6 +6,7 @@ import type {
 import {
   getVisualElementVisibilityToken,
   isThinVisualPolygonPoints,
+  preserveAuthoredTrimFills,
 } from "@repo/shared/visual-catalog-runtime";
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
@@ -41,6 +42,7 @@ type RuntimeSvgInput = {
   allowIncompletePaints?: boolean;
   renderMode?: VisualRenderMode;
   trimFillCompatibility?: TrimFillCompatibility;
+  useAuthoredTrimGeometry?: boolean;
 };
 
 function parseSvg(svgText: string) {
@@ -445,6 +447,7 @@ export function buildRuntimeVisualSvg({
   allowIncompletePaints = false,
   renderMode = "overlay",
   trimFillCompatibility = "modern",
+  useAuthoredTrimGeometry = false,
 }: RuntimeSvgInput) {
   if (selectedElementIds.length === 0) {
     throw new Error("Selecciona al menos un elemento del SVG.");
@@ -571,6 +574,10 @@ export function buildRuntimeVisualSvg({
     "transform",
     `translate(${placement.x} ${placement.y}) scale(${scaleX} ${scaleY}) translate(${-sourceViewBox.minX} ${-sourceViewBox.minY})`,
   );
+  const sourceStrokeWidth = sourceRoot.getAttribute("stroke-width");
+  if (useAuthoredTrimGeometry && sourceStrokeWidth) {
+    placementGroup.setAttribute("stroke-width", sourceStrokeWidth);
+  }
 
   for (const child of Array.from(sourceRoot.children)) {
     const importedChild = runtimeDocument.importNode(child, true);
@@ -585,7 +592,8 @@ export function buildRuntimeVisualSvg({
   rotationGroup.append(placementGroup);
   runtimeRoot.append(rotationGroup);
 
-  return new XMLSerializer().serializeToString(runtimeRoot);
+  const runtimeSvg = new XMLSerializer().serializeToString(runtimeRoot);
+  return useAuthoredTrimGeometry ? preserveAuthoredTrimFills(runtimeSvg) : runtimeSvg;
 }
 
 export function buildRuntimePreviewDataUri(runtimeSvg: string) {

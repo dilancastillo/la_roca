@@ -59,6 +59,7 @@ export const CONFIGURATOR_ATTRIBUTE_IDS = {
 export const CONFIGURATOR_VALUE_IDS = {
   yes: [579, 581, 583, 585, 587, 589, 1955, 1958, 1965, 2084, 2100, 2113, 2118, 2120],
   woman: [532],
+  vDividedNeck: 562,
   textStyle: [1900, 1902, 1904, 1906, 1908, 1910, 2101],
   pespunte: [1955, 1958, 2078],
   originalBoot: [723],

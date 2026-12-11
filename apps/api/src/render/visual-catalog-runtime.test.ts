@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import sharp from "sharp";
 import type { ConfiguratorSession } from "@repo/shared/schemas/configurator";
 import type { ActiveVisualDefinition } from "@repo/shared/schemas/visual-catalog";
 import {
@@ -586,6 +587,63 @@ describe("runtime del catalogo visual general", () => {
     expect(svg).not.toContain("stroke-dasharray:5 5!important");
     expect(svg).not.toContain("__VC_TRIM_STROKE_1000__");
     expect(svg).not.toContain("stroke:none");
+  });
+
+  it.each(["#007d8a", "#ffffff"])("respeta el ancho y las áreas del V - DIVIDIDO Mujer con %s", async (colorHex) => {
+    const scaleX = 1080 / 21590;
+    const scaleY = 1350 / 27940;
+    const definition: ActiveVisualDefinition = {
+      ...makeDefinition("V - DIVIDIDO", "component", []),
+      activationConditions: [{
+        attributeId: 142, attributeName: "Género", sourceValueIds: [532], valueNames: ["Mujer"],
+      }],
+      runtimeSvg: `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350" data-vc-runtime-format="2">
+        <style><![CDATA[.strCorel { stroke: black; stroke-width: 91.72; } .filNone { fill: none; } .filCorel { fill: #202020; }]]></style>
+        <g transform="translate(0 0) scale(${scaleX} ${scaleY}) translate(0 0)">
+          <path id="cogotera" class="filCorel" d="M2000 2500H18000V2900H2000Z" style="stroke:__VC_TRIM_STROKE_1001__!important;"/>
+          <path id="marca" class="filNone strCorel" d="M2000 4000H18000" style="stroke:__VC_TRIM_FILL_1001__!important;"/>
+          <path id="contorno" class="filCorel strCorel" d="M2000 4700H18000V5100H2000Z" style="stroke:__VC_TRIM_STROKE_1001__!important;"/>
+          <g stroke-width="120"><path id="division" d="M2000 6500H18000" style="stroke:__VC_TRIM_STROKE_1001__!important;"/></g>
+          <path id="sin-grosor" d="M2000 8200H18000" style="stroke:__VC_TRIM_STROKE_1001__!important;"/>
+          <polygon id="pieza-izquierda" class="filCorel" points="2500,10000 6800,10000 6800,10400 2500,10400" style="fill:__VC_TRIM_FILL_1001__!important;"/>
+          <path id="pieza-derecha" class="filCorel" d="M11000 11500H16000V11900H11000" style="stroke:__VC_TRIM_FILL_1001__!important;"/>
+        </g>
+      </svg>`,
+    };
+    const trim = [{ valueId: 1001, colorHex }];
+    const svg = decodeURIComponent(materializeVisualDefinitionSvg(definition, "#111111", trim).split(",")[1]!);
+    const raster = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const rgb = [1, 3, 5].map((offset) => Number.parseInt(colorHex.slice(offset, offset + 2), 16));
+    const coloredWidth = (x: number, y: number) =>
+      Array.from({ length: 31 }, (_, offset) => y + offset - 15).filter((row) => {
+        const pixel = (row * raster.info.width + x) * 4;
+        return raster.data[pixel + 3]! >= 230 &&
+          rgb.every((channel, index) => Math.abs(raster.data[pixel + index]! - channel) <= 20);
+      }).length;
+
+    expect(coloredWidth(400, Math.round(2700 * scaleY))).toBeGreaterThanOrEqual(18);
+    expect(coloredWidth(400, Math.round(4000 * scaleY))).toBeCloseTo(4, 0);
+    expect(coloredWidth(400, Math.round(6500 * scaleY))).toBeGreaterThanOrEqual(5);
+    expect(coloredWidth(400, Math.round(8200 * scaleY))).toBeGreaterThanOrEqual(9);
+    expect(coloredWidth(220, Math.round(10200 * scaleY))).toBeGreaterThanOrEqual(18);
+    expect(coloredWidth(640, Math.round(11700 * scaleY))).toBeGreaterThanOrEqual(18);
+    expect(svg).not.toContain("vector-effect:non-scaling-stroke");
+    expect(svg.includes("stroke:#1f2937")).toBe(colorHex === "#ffffff");
+    expect(svg).toMatch(/<path data-vc-safe-trim-fill="true"[^>]+id="cogotera"/);
+    expect(svg).not.toMatch(/<path data-vc-safe-trim-fill="true"[^>]+id="contorno"/);
+    expect(svg).toMatch(/<polygon data-vc-safe-trim-fill="true"[^>]+id="pieza-izquierda"/);
+    expect(svg).toMatch(/<path data-vc-safe-trim-fill="true"[^>]+id="pieza-derecha"/);
+
+    const otherNeck = { ...definition, binding: { ...definition.binding, sourceValueId: 563 } };
+    const man = {
+      ...definition,
+      activationConditions: [{ attributeId: 142, attributeName: "Género", sourceValueIds: [531], valueNames: ["Hombre"] }],
+    };
+    for (const control of [otherNeck, man]) {
+      const legacy = decodeURIComponent(materializeVisualDefinitionSvg(control, "#111111", trim).split(",")[1]!);
+      expect(legacy).toContain("stroke-width:10px!important;");
+      expect(legacy).not.toContain('data-vc-safe-trim-fill="true"');
+    }
   });
 
   it("oculta solo el vivo condicionado y conserva el cuello cuando no coincide", () => {
