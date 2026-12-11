@@ -1,5 +1,5 @@
 import type { ConfiguratorSession } from "@repo/shared/schemas/configurator";
-import { CONFIGURATOR_ATTRIBUTE_IDS } from "@repo/shared/configurator-id-rules";
+import { CONFIGURATOR_ATTRIBUTE_IDS, getDefaultBootTypeValueId, isBootTypeAttribute, isNeckModelAttribute } from "@repo/shared/configurator-id-rules";
 import {
   getPantsKneePatchModelBySourceValueId,
   getPantsKneePatchTypeBySourceValueId,
@@ -79,11 +79,6 @@ function isPantsSizeAttribute(attribute: ConfiguratorSession["attributes"][numbe
   return name.includes("talla") && name.includes("pantalon");
 }
 
-function isNeckModelAttribute(attribute: ConfiguratorSession["attributes"][number]) {
-  const name = normalizeText(attribute.name);
-  return name.includes("modelo") && name.includes("cuello");
-}
-
 function isLowerPocketModelAttribute(
   attribute: ConfiguratorSession["attributes"][number],
 ) {
@@ -98,12 +93,12 @@ function isUnselectedOption(optionName: string) {
 
 function requiresAdvisorSelection(attribute: ConfiguratorSession["attributes"][number]) {
   const name = normalizeText(attribute.name);
-  const ids: number[] = [CONFIGURATOR_ATTRIBUTE_IDS.baseColor, CONFIGURATOR_ATTRIBUTE_IDS.blouseSize, CONFIGURATOR_ATTRIBUTE_IDS.pantsSize, CONFIGURATOR_ATTRIBUTE_IDS.neckModel, CONFIGURATOR_ATTRIBUTE_IDS.lowerPocketModel, CONFIGURATOR_ATTRIBUTE_IDS.bootType, CONFIGURATOR_ATTRIBUTE_IDS.bootLength, CONFIGURATOR_ATTRIBUTE_IDS.bootWidth, 63, 70];
+  const ids: number[] = [CONFIGURATOR_ATTRIBUTE_IDS.baseColor, CONFIGURATOR_ATTRIBUTE_IDS.blouseSize, CONFIGURATOR_ATTRIBUTE_IDS.pantsSize, CONFIGURATOR_ATTRIBUTE_IDS.lowerPocketModel, CONFIGURATOR_ATTRIBUTE_IDS.bootLength, CONFIGURATOR_ATTRIBUTE_IDS.bootWidth, 70];
   return ids.includes(attribute.id) || name === "color" ||
     (name.includes("color") && !name.includes("vivo") && !name.includes("texto")) ||
-    name.includes("talla") || isNeckModelAttribute(attribute) ||
+    name.includes("talla") || isNeckModelAttribute(attribute.id, attribute.name) ||
     isLowerPocketModelAttribute(attribute) ||
-    name === "tipo bota" || name === "largo bota" || name === "ancho bota";
+    name === "largo bota" || name === "ancho bota";
 }
 
 function isPlaceholderOption(
@@ -203,6 +198,11 @@ export function applyFirstOptionDefaults(
     }
 
     const selectedValueIds = nextSelectedValueIds[key] ?? [];
+    if (isBootTypeAttribute(attribute.id, attribute.name)) {
+      const defaultId = getDefaultBootTypeValueId(attribute.values, selectedValueIds, nextSelectedValueIds, session.exclusions);
+      if (defaultId !== undefined) nextSelectedValueIds[key] = [defaultId];
+      continue;
+    }
     const selectedValues = attribute.values.filter((value) =>
       selectedValueIds.includes(value.id),
     );
@@ -300,7 +300,7 @@ export function sanitizeSelectedValueIdsForExclusions(
   // A neck may replace incompatible sizes/details, but never the user's gender.
   // UI disables such necks; keep the same priority for stale/programmatic input.
   if (preferredValueId !== undefined && session.attributes.some((attribute) =>
-    isNeckModelAttribute(attribute) && attribute.values.some((value) => value.id === preferredValueId))) {
+    isNeckModelAttribute(attribute.id, attribute.name) && attribute.values.some((value) => value.id === preferredValueId))) {
     const genderIds = new Set(session.attributes
       .filter((attribute) => attribute.id === CONFIGURATOR_ATTRIBUTE_IDS.gender || normalizeText(attribute.name) === "genero")
       .flatMap((attribute) => nextSelectedValueIds[String(attribute.id)] ?? []));

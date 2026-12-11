@@ -1,6 +1,6 @@
 import { getOdooIdentityProfile, toVisualAttributeId, toVisualSourceValueId, toLivePtavId } from "../lib/odoo-identity-profile.js";
 import type { ConfiguratorSession } from "@repo/shared/schemas/configurator";
-import { CONFIGURATOR_ATTRIBUTE_IDS } from "@repo/shared/configurator-id-rules";
+import { CONFIGURATOR_ATTRIBUTE_IDS, getDefaultBootTypeValueId, isBootTypeAttribute, isNeckModelAttribute } from "@repo/shared/configurator-id-rules";
 import {
   getPantsKneePatchModelBySourceValueId,
   getPantsKneePatchTypeBySourceValueId,
@@ -142,13 +142,13 @@ function isExplicitNoneOption(optionName: string) {
 
 function requiresAdvisorSelection(attribute: ConfiguratorSession["attributes"][number]) {
   const name = normalizeText(attribute.name);
-  const ids: number[] = [CONFIGURATOR_ATTRIBUTE_IDS.baseColor, CONFIGURATOR_ATTRIBUTE_IDS.blouseSize, CONFIGURATOR_ATTRIBUTE_IDS.pantsSize, CONFIGURATOR_ATTRIBUTE_IDS.neckModel, CONFIGURATOR_ATTRIBUTE_IDS.lowerPocketModel, CONFIGURATOR_ATTRIBUTE_IDS.bootType, CONFIGURATOR_ATTRIBUTE_IDS.bootLength, CONFIGURATOR_ATTRIBUTE_IDS.bootWidth, 63, 70];
+  const ids: number[] = [CONFIGURATOR_ATTRIBUTE_IDS.baseColor, CONFIGURATOR_ATTRIBUTE_IDS.blouseSize, CONFIGURATOR_ATTRIBUTE_IDS.pantsSize, CONFIGURATOR_ATTRIBUTE_IDS.lowerPocketModel, CONFIGURATOR_ATTRIBUTE_IDS.bootLength, CONFIGURATOR_ATTRIBUTE_IDS.bootWidth, 70];
   return ids.includes(attribute.id) || name === "color" ||
     (name.includes("color") && !name.includes("vivo") && !name.includes("texto")) ||
     name.includes("talla") ||
-    (name.includes("modelo") && name.includes("cuello")) ||
+    isNeckModelAttribute(attribute.id, attribute.name) ||
     isLowerPocketModelAttribute(attribute) ||
-    name === "tipo bota" || name === "largo bota" || name === "ancho bota";
+    name === "largo bota" || name === "ancho bota";
 }
 
 export function applyFirstOptionDefaults(
@@ -166,6 +166,13 @@ export function applyFirstOptionDefaults(
 
   for (const attribute of attributes) {
     const key = String(attribute.id);
+    if (attribute.selectionMode === "multiple") continue;
+
+    if (isBootTypeAttribute(attribute.id, attribute.name)) {
+      const defaultId = getDefaultBootTypeValueId(attribute.values, next[key] ?? [], next, exclusions);
+      if (defaultId !== undefined) next[key] = [defaultId];
+      continue;
+    }
 
     const selectedValues = attribute.values.filter((value) =>
       (next[key] ?? []).includes(value.id),
@@ -177,7 +184,6 @@ export function applyFirstOptionDefaults(
       !selectedValues.some((value) => savedLineValueIds.has(value.id));
 
     if (
-      attribute.selectionMode === "multiple" ||
       ((next[key]?.length ?? 0) > 0 && !hasOnlyLowerPocketNoneSelection)
     ) {
       continue;

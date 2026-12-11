@@ -2,6 +2,7 @@ import type {
   ConfiguratorSession,
   SaveDesignRequest,
 } from "@repo/shared/schemas/configurator";
+import { CONFIGURATOR_VALUE_IDS, hasSourceValueId, isBootTypeAttribute, isRequiredModelPlaceholder } from "@repo/shared/configurator-id-rules";
 import { normalizeLowerPocketSelectionsForSave } from "@repo/shared/lower-pocket-rules";
 import {
   getMeasurementValueError,
@@ -176,29 +177,16 @@ function requiresConcreteSelection(
   return name.includes("color") || name.includes("talla");
 }
 
-function hasNoneSelection(
+function hasIncompleteSelection(
   attribute: ConfiguratorSession["attributes"][number],
   selectedValueIds: number[],
 ) {
-  if (!requiresConcreteSelection(attribute)) {
-    return false;
-  }
-
   const selected = new Set(selectedValueIds);
   return attribute.values.some(
-    (value) => selected.has(value.id) && normalizeText(value.name) === "ninguno",
-  );
-}
-
-function isBootTypeAttribute(
-  attribute: ConfiguratorSession["attributes"][number],
-) {
-  const name = normalizeText(attribute.name);
-  return (
-    name === "tipo bota" ||
-    name === "tipo de bota" ||
-    name === "modelo bota" ||
-    name === "modelo de bota"
+    (value) => selected.has(value.id) && (
+      isRequiredModelPlaceholder(attribute.id, attribute.name, value) ||
+      (requiresConcreteSelection(attribute) && normalizeText(value.name) === "ninguno")
+    ),
   );
 }
 
@@ -213,7 +201,7 @@ function hasOriginalBootSelection(
   session: ConfiguratorSession,
   selectedValueIds: Record<string, number[]>,
 ) {
-  const bootTypeAttribute = session.attributes.find(isBootTypeAttribute);
+  const bootTypeAttribute = session.attributes.find((attribute) => isBootTypeAttribute(attribute.id, attribute.name));
 
   if (!bootTypeAttribute) {
     return false;
@@ -221,7 +209,9 @@ function hasOriginalBootSelection(
 
   const selected = new Set(selectedValueIds[String(bootTypeAttribute.id)] ?? []);
   return bootTypeAttribute.values.some(
-    (value) => selected.has(value.id) && normalizeText(value.name) === "original",
+    (value) => selected.has(value.id) && (
+      hasSourceValueId(value, CONFIGURATOR_VALUE_IDS.originalBoot) || normalizeText(value.name) === "original"
+    ),
   );
 }
 
@@ -323,7 +313,7 @@ function validateSelections(
         `Falta seleccionar una opcion para "${attribute.name}". No se guardo para evitar una variante incompleta.`,
       );
     }
-    if (hasNoneSelection(attribute, selected)) {
+    if (hasIncompleteSelection(attribute, selected)) {
       errors.push(
         `Falta seleccionar una opcion para "${attribute.name}". No se guardo para evitar una variante incompleta.`,
       );

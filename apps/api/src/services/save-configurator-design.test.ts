@@ -268,6 +268,20 @@ describe("saveConfiguratorDesign", () => {
     expect(mocks.odooWrite).not.toHaveBeenCalled();
   });
 
+  it.each(["Ninguno", "Etiqueta cambiada en Odoo"])("rechaza el cuello pendiente (%s) antes de escribir en Odoo", async (name) => {
+    const neck: ConfiguratorSession["attributes"][number] = {
+      id: 145, name: "Modelo de cuello", displayType: "radio", selectionMode: "single", variantMode: "variant",
+      values: [{ id: 3171, sourceValueId: 2098, name, attributeId: 145, attributeName: "Modelo de cuello" }],
+    };
+    mocks.getConfiguratorSession.mockResolvedValue({ ...editableSession, attributes: [...editableSession.attributes, neck] });
+    await expect(saveConfiguratorDesign(env, {
+      saleOrderLineId: 290, filename: "sale-line-290-design.png", imageBase64: "png-base64",
+      selectedValueIds: { ...editableSession.selectedValueIds, "145": [3171] },
+    })).rejects.toThrow('Falta seleccionar una opcion para "Modelo de cuello"');
+    expect(mocks.odooCreate).not.toHaveBeenCalled();
+    expect(mocks.odooWrite).not.toHaveBeenCalled();
+  });
+
   it("reemplaza product_id cuando existe una variante exacta", async () => {
     mocks.odooSearchRead.mockResolvedValue([
       {

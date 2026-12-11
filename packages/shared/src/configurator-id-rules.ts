@@ -60,9 +60,11 @@ export const CONFIGURATOR_VALUE_IDS = {
   yes: [579, 581, 583, 585, 587, 589, 1955, 1958, 1965, 2084, 2100, 2113, 2118, 2120],
   woman: [532],
   vDividedNeck: 562,
+  noNeck: [2098],
   textStyle: [1900, 1902, 1904, 1906, 1908, 1910, 2101],
   pespunte: [1955, 1958, 2078],
   originalBoot: [723],
+  personalizedBoot: [724],
   bootOpening: {
     front: [726],
     lateral: [1956],
@@ -109,6 +111,57 @@ export function hasSourceValueId(
   ids: readonly number[],
 ) {
   return value?.sourceValueId !== undefined && ids.includes(value.sourceValueId);
+}
+
+function normalizeOptionName(name: string) {
+  return name.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
+}
+
+export function isNeckModelAttribute(id: number, name: string) {
+  const normalized = normalizeOptionName(name);
+  return id === CONFIGURATOR_ATTRIBUTE_IDS.neckModel || id === 63 ||
+    (normalized.includes("modelo") && normalized.includes("cuello"));
+}
+
+export function isBootTypeAttribute(id: number, name: string) {
+  return id === CONFIGURATOR_ATTRIBUTE_IDS.bootType || /^(tipo|modelo)( de)? bota$/.test(normalizeOptionName(name));
+}
+
+function isPendingOptionName(name: string) {
+  const normalized = normalizeOptionName(name);
+  return ["", "ninguno", "ninguna", "seleccione", "sin seleccion", "sin definir"].includes(normalized) ||
+    normalized.includes("no aplica");
+}
+
+export function isPendingNeckModel(value: SourceBackedValue) {
+  return hasSourceValueId(value, CONFIGURATOR_VALUE_IDS.noNeck) || isPendingOptionName(value.name ?? "");
+}
+
+export function isRequiredModelPlaceholder(attributeId: number, attributeName: string, value: SourceBackedValue) {
+  return (isNeckModelAttribute(attributeId, attributeName) && isPendingNeckModel(value)) ||
+    (isBootTypeAttribute(attributeId, attributeName) && isPendingOptionName(value.name ?? ""));
+}
+
+export function getDefaultBootTypeValueId(
+  values: ReadonlyArray<SourceBackedValue & { id: number; name: string }>,
+  currentIds: readonly number[],
+  selections: Record<string, number[]>,
+  exclusions: readonly { sourceValueId: number; excludedValueId: number }[],
+) {
+  if (values.some((value) => currentIds.includes(value.id) && !isPendingOptionName(value.name))) {
+    return undefined;
+  }
+
+  const personalized = values.find((value) => hasSourceValueId(value, CONFIGURATOR_VALUE_IDS.personalizedBoot)) ??
+    values.find((value) => normalizeOptionName(value.name) === "personalizado");
+  if (!personalized) return undefined;
+
+  const otherSelections = new Set(Object.values(selections).flat().filter((id) => !currentIds.includes(id)));
+  const excluded = exclusions.some(({ sourceValueId, excludedValueId }) =>
+    (sourceValueId === personalized.id && otherSelections.has(excludedValueId)) ||
+    (excludedValueId === personalized.id && otherSelections.has(sourceValueId)),
+  );
+  return excluded ? undefined : personalized.id;
 }
 
 /**

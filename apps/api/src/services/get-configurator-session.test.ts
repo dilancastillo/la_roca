@@ -434,6 +434,19 @@ describe("elecciones comerciales pendientes", () => {
     expect(applyFirstOptionDefaults(attributes, {}, [])).toEqual({});
   });
 
+  it("elige Personalizado para una bota pendiente, si es compatible con Odoo", () => {
+    const boot = { ...attributes[5]!, id: 160, values: [
+      { id: 1246, sourceValueId: 723, name: "Original", attributeId: 160, attributeName: "Tipo bota" },
+      { id: 1247, sourceValueId: 724, name: "Personalizado", attributeId: 160, attributeName: "Tipo bota" },
+      { id: 3301, name: "Sin selección", attributeId: 160, attributeName: "Tipo bota" },
+    ] };
+    expect(applyFirstOptionDefaults([boot], {}, [])).toEqual({ "160": [1247] });
+    expect(applyFirstOptionDefaults([boot], { "160": [3301] }, [])).toEqual({ "160": [1247] });
+    expect(applyFirstOptionDefaults([boot], { "160": [1246] }, [])).toEqual({ "160": [1246] });
+    expect(applyFirstOptionDefaults([boot], { "142": [3000] }, [{ sourceValueId: 3000, excludedValueId: 1247 }]))
+      .toEqual({ "142": [3000] });
+  });
+
   it("reconoce los IDs comerciales aunque Odoo cambie sus etiquetas", () => {
     const renamed = [798, 143, 163, 145, 154, 160, 161, 162, 63, 70].map((id) => ({
       ...attributes[0]!, id, name: "Etiqueta modificada",

@@ -4,7 +4,7 @@ import type {
   ConfiguratorSession,
   UploadedAttachment,
 } from "@repo/shared/schemas/configurator";
-import { CONFIGURATOR_ATTRIBUTE_IDS } from "@repo/shared/configurator-id-rules";
+import { CONFIGURATOR_ATTRIBUTE_IDS, isRequiredModelPlaceholder } from "@repo/shared/configurator-id-rules";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { logout } from "../features/auth/api";
 import { useAuthSession } from "../features/auth/hooks/use-auth-session";
@@ -179,18 +179,14 @@ function requiresConcreteSelection(group: UiAttributeGroup) {
     label.includes("color") || label.includes("talla");
 }
 
-function hasNoneSelection(
+function hasIncompleteSelection(
   group: UiAttributeGroup,
   selectedIds: number[],
 ) {
-  if (!requiresConcreteSelection(group)) {
-    return false;
-  }
-
-  return selectedIds.some((selectedId) =>
-    group.options.some(
-      (option) =>
-        option.id === selectedId && normalizeText(option.name) === "ninguno",
+  return group.options.some((option) =>
+    selectedIds.includes(option.id) && (
+      isRequiredModelPlaceholder(group.attributeId, group.label, option) ||
+      (requiresConcreteSelection(group) && normalizeText(option.name) === "ninguno")
     ),
   );
 }
@@ -208,7 +204,7 @@ function isGroupComplete(
     isOptionalMultipleSelectionGroup(group) ||
     (validSelectedIds.length > 0 &&
       !isLowerPocketModelUnselectedGroup(group, validSelectedIds) &&
-      !hasNoneSelection(group, validSelectedIds))
+      !hasIncompleteSelection(group, validSelectedIds))
   );
 }
 

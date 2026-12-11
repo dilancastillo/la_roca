@@ -16,7 +16,8 @@ vi.mock("../features/save-design/save-design", () => ({ saveDesign: mocks.save }
 
 function attribute(id: number, name: string, names: string[]) {
   return { id, name, displayType: "radio" as const, selectionMode: "single" as const, variantMode: "no_variant" as const,
-    values: names.map((valueName, index) => ({ id: id * 100 + index, sourceValueId: id * 100 + index, name: valueName, attributeId: id, attributeName: name })) };
+    values: names.map((valueName, index) => ({ id: id * 100 + index, sourceValueId: id * 100 + index, name: valueName, attributeId: id, attributeName: name,
+      allowsCustomValue: (id === 161 || id === 162) && valueName !== "Original" })) };
 }
 
 function freshUniform(): ConfiguratorSession {
@@ -56,17 +57,20 @@ describe("flujo real de guardar una línea nueva", () => {
     expect(await screen.findByText('Selecciona un valor para "Modelo de cuello" antes de guardar.')).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: /^Ninguno/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Guardar diseno" }));
+    expect(await screen.findByText('Selecciona un valor para "Modelo de cuello" antes de guardar.')).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /CUELLO V/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Guardar diseno" }));
     expect(await screen.findByText('Selecciona un valor para "Modelo bolsillo inferior" antes de guardar.')).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: /^Ninguno/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Guardar diseno" }));
-    expect(await screen.findByText('Selecciona un valor para "Tipo bota" antes de guardar.')).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Tipo bota.*Personalizado/ })).toBeTruthy();
+    expect(await screen.findByText("Faltan 2 textos personalizados obligatorios por llenar.")).toBeTruthy();
     expect(mocks.save).not.toHaveBeenCalled();
   }, 15000);
 
   it("conserva valores guardados y exige las medidas personalizadas sin inventar números", async () => {
     const session = mocks.session!;
-    session.selectedValueIds = { "142": [14200], "141": [14100], "798": [79800], "143": [14301], "163": [16301], "145": [14500], "154": [15401], "160": [16000] };
-    for (const id of [161, 162]) session.attributes.find((a) => a.id === id)!.values[1]!.allowsCustomValue = true;
+    session.selectedValueIds = { "142": [14200], "141": [14100], "798": [79800], "143": [14301], "163": [16301], "145": [14501], "154": [15401], "160": [16000] };
     openPage();
     fireEvent.click(await screen.findByRole("button", { name: "Guardar diseno" }));
     expect(await screen.findByText("Faltan 2 textos personalizados obligatorios por llenar.")).toBeTruthy();
@@ -105,7 +109,7 @@ describe("flujo real de guardar una línea nueva", () => {
   }, 15000);
 
   it("con datos completos no guarda hasta disponer del PNG actual", async () => {
-    mocks.session!.selectedValueIds = { "142": [14200], "141": [14100], "798": [79800], "143": [14301], "163": [16301], "145": [14500], "154": [15401], "160": [16001] };
+    mocks.session!.selectedValueIds = { "142": [14200], "141": [14100], "798": [79800], "143": [14301], "163": [16301], "145": [14501], "154": [15401], "160": [16001] };
     openPage();
     fireEvent.click(await screen.findByRole("button", { name: "Guardar diseno" }));
     expect(await screen.findByText("La imagen aun se esta actualizando. Espera a que el preview quede en Listo y vuelve a guardar.")).toBeTruthy();
@@ -149,7 +153,7 @@ describe("flujo real de guardar una línea nueva", () => {
     expect(realPocket.hasAttribute("disabled")).toBe(false);
     fireEvent.click(realPocket);
     fireEvent.click(screen.getByRole("button", { name: "Guardar diseno" }));
-    expect(await screen.findByText('Selecciona un valor para "Tipo bota" antes de guardar.')).toBeTruthy();
+    expect(await screen.findByText("Faltan 2 textos personalizados obligatorios por llenar.")).toBeTruthy();
     expect(mocks.save).not.toHaveBeenCalled();
   }, 15000);
 });

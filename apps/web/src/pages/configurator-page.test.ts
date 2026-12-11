@@ -35,10 +35,10 @@ describe("validación antes de guardar", () => {
     ],
   };
 
-  it("permite guardar cuando el cuello se deja explicitamente en Ninguno", () => {
+  it("mantiene pendiente el modelo de cuello cuando está en Ninguno", () => {
     expect(
       getMissingRequiredSelectionGroups([neckGroup], { "63": [1] }),
-    ).toEqual([]);
+    ).toEqual([neckGroup]);
   });
 
   it("permite guardar cuando se selecciona un cuello real", () => {

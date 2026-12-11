@@ -14,6 +14,7 @@ import {
   CONFIGURATOR_VALUE_IDS,
   getTrimSectionKeyBySourceValueId,
   hasSourceValueId,
+  isPendingNeckModel,
 } from "@repo/shared/configurator-id-rules";
 import {
   getMenBlouseNeckAssetPath,
@@ -44,6 +45,7 @@ import {
 
 export type UiOption = {
   id: number;
+  sourceValueId?: number | undefined;
   name: string;
   colorHex?: string | undefined;
   imageSrc?: string | undefined;
@@ -608,13 +610,7 @@ function getSelectedTrimSections(
 }
 
 function hasActiveNeckModel(value: KneePatchOption | undefined) {
-  const name = normalize(value?.name ?? "");
-  return Boolean(name) &&
-    name !== "sin seleccion" &&
-    name !== "seleccione" &&
-    name !== "ninguno" &&
-    name !== "ninguna" &&
-    !name.includes("no aplica");
+  return value !== undefined && !isPendingNeckModel(value);
 }
 
 function isNeckDependentTrimSection(section: PreviewTrimSection) {
@@ -2057,6 +2053,7 @@ function deriveSingleConfiguratorUi(
         return {
           id: value.id,
           name: value.name,
+          ...(value.sourceValueId === undefined ? {} : { sourceValueId: value.sourceValueId }),
           allowsCustomValue: Boolean(value.allowsCustomValue),
           ...(value.colorHex ? { colorHex: value.colorHex } : {}),
           ...(imageSrc ? { imageSrc } : {}),
