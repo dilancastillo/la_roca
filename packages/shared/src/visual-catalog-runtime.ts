@@ -633,6 +633,25 @@ function appendInlineSvgStyle(markup: string, declarations: string) {
   return markup.replace(/\s*\/>$/, ` style="${declarations}" />`);
 }
 
+function hideUnselectedDividedNeckBorders(
+  runtimeSvg: string,
+  trimSections: VisualRuntimeTrimSection[],
+) {
+  return runtimeSvg.replace(
+    /<(?:path|line|polyline|polygon|rect|circle|ellipse)\b[^>]*\b(?:fill|stroke)\s*:\s*__VC_TRIM_(?:FILL|STROKE)_(\d+)__[^>]*>/gi,
+    (markup, sourceValueId: string) => {
+      const id = Number(sourceValueId);
+      const key = getTrimSectionKeyBySourceValueId(id);
+      // Los bordes divididos son piezas opcionales sobre el contorno del cuello.
+      // El relleno negro de Corel y el trazo de respaldo deben quedar ocultos.
+      return (key === "cuello borde dividido inferior" || key === "cuello borde dividido superior") &&
+        !getTrimColor(trimSections, id)
+        ? appendInlineSvgStyle(markup, "display:none!important;")
+        : markup;
+    },
+  );
+}
+
 function replaceLinearTrimStrokeToken(markup: string, stroke: string) {
   return markup.replace(
     /stroke:__VC_TRIM_STROKE_\d+__(?:!important)?;?/g,
@@ -934,6 +953,7 @@ export function materializeVisualDefinitionSvg(
   );
   let runtimeSvg = normalizeImpossibleLinePaints(definition.runtimeSvg);
   if (preserveAuthoredTrimWidth) {
+    runtimeSvg = hideUnselectedDividedNeckBorders(runtimeSvg, trimSections);
     runtimeSvg = preserveAuthoredTrimFills(runtimeSvg, (sourceValueId) =>
       Boolean(getTrimColor(trimSections, sourceValueId)),
     );

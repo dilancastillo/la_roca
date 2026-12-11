@@ -648,6 +648,52 @@ describe("runtime del catalogo visual general", () => {
     }
   });
 
+  it("oculta cada borde grueso del V dividido Mujer hasta seleccionar su sección", async () => {
+    const definition: ActiveVisualDefinition = {
+      ...makeDefinition("V - DIVIDIDO", "component", []),
+      activationConditions: [{
+        attributeId: 142, attributeName: "Género", sourceValueIds: [532], valueNames: ["Mujer"],
+      }],
+      runtimeSvg: `<svg xmlns="http://www.w3.org/2000/svg" width="140" height="100" viewBox="0 0 140 100" data-vc-runtime-format="2" data-vc-render-mode="replace-base">
+        <style>.fil0 { fill: black; }</style>
+        <rect width="140" height="100" style="fill:__VC_BASE_COLOR__!important;"/>
+        <path d="M20 20H120" stroke-width="6" style="stroke:__VC_TRIM_STROKE_628__!important;"/>
+        <path d="M20 30L70 80L120 30" fill="none" stroke="black" stroke-width="2"/>
+        <polygon class="fil0" points="24,40 35,40 60,65 49,65" style="stroke:__VC_TRIM_STROKE_1979__!important;"/>
+        <polygon class="fil0" points="116,40 105,40 80,65 91,65" style="fill:__VC_TRIM_STROKE_1980__!important;"/>
+      </svg>`,
+    };
+
+    async function renderPixels(sections: { valueId: number; colorHex: string }[]) {
+      const svg = decodeURIComponent(materializeVisualDefinitionSvg(definition, "#cccccc", sections).split(",")[1]!);
+      const raster = await sharp(Buffer.from(svg)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      return (x: number, y: number) => {
+        const offset = (y * raster.info.width + x) * raster.info.channels;
+        return Array.from(raster.data.subarray(offset, offset + 3));
+      };
+    }
+
+    const baseColor = [204, 204, 204];
+    const noTrim = await renderPixels([]);
+    expect(noTrim(38, 52)).toEqual(baseColor);
+    expect(noTrim(102, 52)).toEqual(baseColor);
+    expect(noTrim(50, 60)).toEqual([0, 0, 0]);
+
+    const cogotera = { valueId: 628, colorHex: "#204779" };
+    const backNeckOnly = await renderPixels([cogotera]);
+    expect(backNeckOnly(70, 20)).toEqual([32, 71, 121]);
+    expect(backNeckOnly(38, 52)).toEqual(baseColor);
+    expect(backNeckOnly(102, 52)).toEqual(baseColor);
+
+    const lower = await renderPixels([cogotera, { valueId: 1979, colorHex: "#007d8a" }]);
+    expect(lower(38, 52)).toEqual([0, 125, 138]);
+    expect(lower(102, 52)).toEqual(baseColor);
+
+    const upper = await renderPixels([{ valueId: 1980, colorHex: "#ffffff" }]);
+    expect(upper(38, 52)).toEqual(baseColor);
+    expect(upper(102, 52)).toEqual([255, 255, 255]);
+  });
+
   it("oculta solo el vivo condicionado y conserva el cuello cuando no coincide", () => {
     const definition = makeDefinition(
       "dd18d909-b725-4a49-a251-2ab0c8465b20",
