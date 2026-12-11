@@ -6,7 +6,9 @@ import type {
 import {
   getVisualElementVisibilityToken,
   isThinVisualPolygonPoints,
+  materializeVisualDefinitionSvg,
   preserveAuthoredTrimFills,
+  type VisualDefinitionRenderInput,
 } from "@repo/shared/visual-catalog-runtime";
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
@@ -192,7 +194,6 @@ export function indexVisualSvg(svgText: string): IndexedVisualSvg {
     );
   }
 
-  root.setAttribute("xmlns", SVG_NAMESPACE);
   return {
     normalizedSvg: serialize(document),
     elements: indexedElements,
@@ -538,7 +539,6 @@ export function buildRuntimeVisualSvg({
     null,
   );
   const runtimeRoot = runtimeDocument.documentElement;
-  runtimeRoot.setAttribute("xmlns", SVG_NAMESPACE);
   runtimeRoot.setAttribute(
     "viewBox",
     `0 0 ${placement.targetWidth} ${placement.targetHeight}`,
@@ -596,7 +596,24 @@ export function buildRuntimeVisualSvg({
   return useAuthoredTrimGeometry ? preserveAuthoredTrimFills(runtimeSvg) : runtimeSvg;
 }
 
-export function buildRuntimePreviewDataUri(runtimeSvg: string) {
+export function buildRuntimePreviewDataUri(
+  runtimeSvg: string,
+  definition?: Omit<VisualDefinitionRenderInput, "runtimeSvg">,
+) {
+  if (definition) {
+    // El editor muestra todas las secciones de prueba en turquesa. El mismo
+    // materializador que usa el configurador decide su grosor y canal de pintura.
+    const trimIds = new Set(Array.from(
+      runtimeSvg.matchAll(/__VC_TRIM_(?:FILL|STROKE)_(\d+)__/g),
+      ([, id]) => Number(id),
+    ));
+    return materializeVisualDefinitionSvg(
+      { ...definition, runtimeSvg },
+      "#cbd5e1",
+      [...trimIds].map((sourceValueId) => ({ valueId: sourceValueId, colorHex: "#007d8a" })),
+    );
+  }
+
   const previewSvg = runtimeSvg
     .replaceAll("__VC_BASE_COLOR__", "#cbd5e1")
     .replaceAll("__VC_OUTLINE_COLOR__", "#111827")
@@ -607,52 +624,42 @@ export function buildRuntimePreviewDataUri(runtimeSvg: string) {
 }
 
 export function buildRuntimeHighlightPreviewDataUri(
-  runtimeSvg: string,
-  channel: "fill" | "stroke" | "both",
+  normalizedSvg: string,
+  elementId: string,
+  placement: VisualPlacement,
 ) {
-  if (!/<svg\b/i.test(runtimeSvg) || !/<g\b/i.test(runtimeSvg)) {
-    return "";
-  }
+  // The selection overlay follows the source geometry, independently of the
+  // paint mode and whether a trim section has been assigned yet.
+  const runtimeSvg = buildRuntimeVisualSvg({
+    normalizedSvg,
+    selectedElementIds: [elementId],
+    elementPaints: {},
+    placement,
+  });
+  const document = parseSvg(runtimeSvg);
+  const root = document.documentElement;
+  const rotationGroup = root.lastElementChild;
 
-  const filterId = "vc-preview-neon-highlight";
-  const filterMarkup = `<defs><filter id="${filterId}" x="-60%" y="-60%" width="220%" height="220%" color-interpolation-filters="sRGB"><feFlood flood-color="#39ff14" result="neon-color"/><feComposite in="neon-color" in2="SourceAlpha" operator="in" result="neon"/><feGaussianBlur in="neon" stdDeviation="5" result="glow"/><feMerge><feMergeNode in="glow"/><feMergeNode in="neon"/></feMerge></filter></defs>`;
-  let highlightedSvg = runtimeSvg;
-  const firstGroupIndex = highlightedSvg.search(/<g\b/i);
+  if (!rotationGroup) return "";
 
-  if (channel !== "both" && firstGroupIndex >= 0) {
-    const beforeContent = highlightedSvg.slice(0, firstGroupIndex);
-    const content = highlightedSvg.slice(firstGroupIndex).replace(
-      /<(path|rect|circle|ellipse|line|polyline|polygon|use|text)\b[^>]*>/gi,
-      (markup) => {
-        const declaration =
-          channel === "fill"
-            ? "fill:#39ff14!important;stroke:none!important;"
-            : "fill:none!important;stroke:#39ff14!important;";
+  for (const element of rotationGroup.querySelectorAll(DRAWABLE_SELECTOR)) {
+    if (isInsideDefinition(element)) continue;
 
-        if (/\bstyle=("[^"]*"|'[^']*')/i.test(markup)) {
-          return markup.replace(
-            /\bstyle=("([^"]*)"|'([^']*)')/i,
-            (_style, _quoted, doubleQuoted: string, singleQuoted: string) => {
-              const currentStyle = doubleQuoted ?? singleQuoted ?? "";
-              const separator =
-                currentStyle.length > 0 && !currentStyle.trimEnd().endsWith(";")
-                  ? ";"
-                  : "";
-
-              return `style="${currentStyle}${separator}${declaration}"`;
-            },
-          );
-        }
-
-        return markup.replace(/>$/, ` style="${declaration}">`);
-      },
+    const isClosedShape = element.matches("rect,circle,ellipse,polygon,text") ||
+      (element.localName === "path" && splitClosedPathSubpaths(element.getAttribute("d") ?? "") !== null);
+    appendImportantStyle(element,
+      `fill:${isClosedShape ? "#39ff14" : "none"}!important;` +
+      "stroke:#39ff14!important;stroke-width:3px!important;vector-effect:non-scaling-stroke!important;" +
+      "stroke-linecap:round!important;stroke-linejoin:round!important;stroke-dasharray:none!important;" +
+      "fill-opacity:1!important;stroke-opacity:1!important;opacity:1!important;visibility:visible!important;",
     );
-    highlightedSvg = `${beforeContent}${content}`;
   }
+  const filterId = "vc-preview-neon-highlight";
+  // Horizontal and vertical lines have a zero-size bounding box on one axis.
+  const filterMarkup = `<defs><filter id="${filterId}" filterUnits="userSpaceOnUse" x="-24" y="-24" width="${placement.targetWidth + 48}" height="${placement.targetHeight + 48}" color-interpolation-filters="sRGB"><feFlood flood-color="#39ff14" result="neon-color"/><feComposite in="neon-color" in2="SourceAlpha" operator="in" result="neon"/><feGaussianBlur in="neon" stdDeviation="5" result="glow"/><feMerge><feMergeNode in="glow"/><feMergeNode in="neon"/></feMerge></filter></defs>`;
+  const defs = parseSvg(`<svg xmlns="${SVG_NAMESPACE}">${filterMarkup}</svg>`).documentElement.firstElementChild!;
+  root.prepend(document.importNode(defs, true));
+  rotationGroup.setAttribute("filter", `url(#${filterId})`);
 
-  highlightedSvg = highlightedSvg
-    .replace(/(<svg\b[^>]*>)/i, `$1${filterMarkup}`)
-    .replace(/<g\b/i, `<g filter="url(#${filterId})"`);
-
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(highlightedSvg)}`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(serialize(document))}`;
 }

@@ -600,7 +600,8 @@ describe("runtime del catalogo visual general", () => {
       runtimeSvg: `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350" data-vc-runtime-format="2">
         <style><![CDATA[.strCorel { stroke: black; stroke-width: 91.72; } .filNone { fill: none; } .filCorel { fill: #202020; }]]></style>
         <g transform="translate(0 0) scale(${scaleX} ${scaleY}) translate(0 0)">
-          <path id="cogotera" class="filCorel" d="M2000 2500H18000V2900H2000Z" style="stroke:__VC_TRIM_STROKE_1001__!important;"/>
+          <g transform="translate(0 100)"><path id="cogotera" class="filCorel" d="M2000 2400H18000V2800H2000Z" style="stroke:__VC_TRIM_STROKE_628__!important;"/></g>
+          <rect id="relleno-cuello" x="2000" y="2650" width="16000" height="600" style="fill:__VC_BASE_COLOR__!important;"/>
           <path id="marca" class="filNone strCorel" d="M2000 4000H18000" style="stroke:__VC_TRIM_FILL_1001__!important;"/>
           <path id="contorno" class="filCorel strCorel" d="M2000 4700H18000V5100H2000Z" style="stroke:__VC_TRIM_STROKE_1001__!important;"/>
           <g stroke-width="120"><path id="division" d="M2000 6500H18000" style="stroke:__VC_TRIM_STROKE_1001__!important;"/></g>
@@ -610,7 +611,7 @@ describe("runtime del catalogo visual general", () => {
         </g>
       </svg>`,
     };
-    const trim = [{ valueId: 1001, colorHex }];
+    const trim = [{ valueId: 1001, colorHex }, { valueId: 628, colorHex }];
     const svg = decodeURIComponent(materializeVisualDefinitionSvg(definition, "#111111", trim).split(",")[1]!);
     const raster = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     const rgb = [1, 3, 5].map((offset) => Number.parseInt(colorHex.slice(offset, offset + 2), 16));
@@ -630,6 +631,7 @@ describe("runtime del catalogo visual general", () => {
     expect(svg).not.toContain("vector-effect:non-scaling-stroke");
     expect(svg.includes("stroke:#1f2937")).toBe(colorHex === "#ffffff");
     expect(svg).toMatch(/<path data-vc-safe-trim-fill="true"[^>]+id="cogotera"/);
+    expect(svg.indexOf('id="cogotera"')).toBeGreaterThan(svg.indexOf('id="relleno-cuello"'));
     expect(svg).not.toMatch(/<path data-vc-safe-trim-fill="true"[^>]+id="contorno"/);
     expect(svg).toMatch(/<polygon data-vc-safe-trim-fill="true"[^>]+id="pieza-izquierda"/);
     expect(svg).toMatch(/<path data-vc-safe-trim-fill="true"[^>]+id="pieza-derecha"/);

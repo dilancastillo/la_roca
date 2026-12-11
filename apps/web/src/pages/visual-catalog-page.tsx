@@ -946,22 +946,32 @@ export function VisualCatalogPage() {
     }
 
     try {
-      return buildRuntimePreviewDataUri(
-        buildRuntimeVisualSvg({
-          normalizedSvg: indexedSvg.normalizedSvg,
-          selectedElementIds,
-          elementPaints,
-          placement,
-          allowIncompletePaints: true,
-          renderMode: effectiveRenderMode,
-          trimFillCompatibility,
-          useAuthoredTrimGeometry,
-        }),
-      );
+      const runtimeSvg = buildRuntimeVisualSvg({
+        normalizedSvg: indexedSvg.normalizedSvg,
+        selectedElementIds,
+        elementPaints,
+        placement,
+        allowIncompletePaints: true,
+        renderMode: effectiveRenderMode,
+        trimFillCompatibility,
+        useAuthoredTrimGeometry,
+      });
+      const genderCondition = useAuthoredTrimGeometry
+        ? getGenderActivationCondition(commonAttributes, referenceSilhouette)
+        : null;
+
+      return buildRuntimePreviewDataUri(runtimeSvg, genderCondition && selectedValue ? {
+        displayName: displayName.trim() || selectedValue.name,
+        slot,
+        binding: { valueId: selectedValue.id, sourceValueId: selectedValue.sourceValueId },
+        activationConditions: [genderCondition],
+        selectedElementIds,
+        elementPaints,
+      } : undefined);
     } catch {
       return "";
     }
-  }, [effectiveRenderMode, elementPaints, indexedSvg, placement, selectedElementIds, trimFillCompatibility, useAuthoredTrimGeometry]);
+  }, [commonAttributes, displayName, effectiveRenderMode, elementPaints, indexedSvg, placement, referenceSilhouette, selectedElementIds, selectedValue, slot, trimFillCompatibility, useAuthoredTrimGeometry]);
   // Un SVG Hombre completo se previsualiza tal cual fue cargado. No se recorta ni
   // se combina con una silueta Mujer: esa composición fue la causa de sisas
   // deformadas y ya no representa el render real del laboratorio.
@@ -1039,55 +1049,20 @@ export function VisualCatalogPage() {
     }
 
     try {
-      const activePaint = elementPaints[highlightedElementId] ?? {
-        mode: "preserve" as const,
-        visibilityConditions: [],
-      };
-      const highlightSvg = buildRuntimeVisualSvg({
-        normalizedSvg: indexedSvg.normalizedSvg,
-        selectedElementIds: [highlightedElementId],
-        elementPaints: {
-          [highlightedElementId]: {
-            ...activePaint,
-            visibilityConditions: [],
-          },
-        },
-        placement,
-        trimFillCompatibility,
-        useAuthoredTrimGeometry,
-      });
-      const highlightChannel =
-        activePaint.mode === "base_fill" ||
-          (activePaint.mode === "trim_fill" &&
-            (!useAuthoredTrimGeometry || highlightSvg.includes("fill:__VC_TRIM_FILL_")))
-          ? "fill"
-          : activePaint.mode === "base_stroke" ||
-              activePaint.mode === "outline" ||
-              activePaint.mode === "trim_fill"
-            ? "stroke"
-            : activePaint.mode === "trim_stroke"
-              ? highlightSvg.includes("fill:__VC_TRIM_STROKE_")
-                ? "fill"
-                : "stroke"
-              : "both";
       return buildRuntimeHighlightPreviewDataUri(
-        highlightSvg,
-        highlightChannel,
+        indexedSvg.normalizedSvg,
+        highlightedElementId,
+        placement,
       );
     } catch {
       return "";
     }
   }, [
-    elementPaints,
     highlightedElementId,
     indexedSvg,
     placement,
     selectedElementIds,
-    trimFillCompatibility,
-    useAuthoredTrimGeometry,
   ]);
-  // La capa de selección usa la misma geometría íntegra que el SVG cargado.
-  const displayedRuntimeHighlightSrc = runtimeHighlightSrc;
 
   async function refreshVersions() {
     const nextDefinitions = await fetchVisualDefinitions();
@@ -1351,6 +1326,9 @@ export function VisualCatalogPage() {
     }
 
     const isDeselecting = selectedElementIds.includes(elementId);
+    setHighlightedElementId((current) =>
+      isDeselecting ? (current === elementId ? null : current) : elementId,
+    );
 
     setSelectedElementIds((current) =>
       isDeselecting
@@ -1440,6 +1418,7 @@ export function VisualCatalogPage() {
     elementId: string,
     mode: VisualElementPaint["mode"],
   ) {
+    setHighlightedElementId(elementId);
     setElementPaints((current) => {
       const currentPaint = current[elementId] ?? {
         mode: "preserve",
@@ -1463,6 +1442,7 @@ export function VisualCatalogPage() {
   }
 
   function updateTrimBinding(elementId: string, trimSourceValueId: number) {
+    setHighlightedElementId(elementId);
     setElementPaints((current) => ({
       ...current,
       [elementId]: {
@@ -2360,10 +2340,10 @@ export function VisualCatalogPage() {
                 {displayedRuntimePreviewSrc ? (
                   <img src={displayedRuntimePreviewSrc} alt="" />
                 ) : null}
-                {displayedRuntimeHighlightSrc ? (
+                {runtimeHighlightSrc ? (
                   <img
                     className="visual-runtime-preview__highlight"
-                    src={displayedRuntimeHighlightSrc}
+                    src={runtimeHighlightSrc}
                     alt=""
                     aria-hidden="true"
                   />
@@ -2633,6 +2613,7 @@ export function VisualCatalogPage() {
       {view === "releases" ? (
         <VisualReleaseManager
           definitions={definitions}
+          products={products}
           releases={releases}
           activeReleaseId={activeReleaseId}
           canPublish={Boolean(currentUser.canPublishVisualCatalog)}

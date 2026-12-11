@@ -107,6 +107,35 @@ export function getAuthoredTrimFallbackScale(svg: string) {
     : 1;
 }
 
+export function moveAuthoredTrimAboveBase(svg: string, shouldRaiseTrim: (sourceValueId: number) => boolean) {
+  const lastBaseFill = svg.lastIndexOf("fill:__VC_BASE_COLOR__");
+  if (lastBaseFill < 0) return svg;
+
+  // Corel can put the back-neck trim inside a group below the collar's base
+  // fill. Move its painted geometry, keeping the original placement groups.
+  const groups: string[] = [];
+  const foreground: string[] = [];
+  const content = svg.replace(
+    /<!--[^]*?-->|<!\[CDATA\[[^]*?\]\]>|<defs\b[^]*?<\/defs\s*>|<(\/?)g\b[^>]*>|<(path|line|polyline)\b[^>]*?(?:\/>|>[^]*?<\/\2\s*>)/gi,
+    (markup, closingGroup: string | undefined, drawable: string | undefined, offset: number) => {
+      if (closingGroup !== undefined) {
+        if (closingGroup) groups.pop();
+        else if (!markup.endsWith("/>")) groups.push(markup);
+      }
+      if (!drawable || offset >= lastBaseFill) return markup;
+
+      const sourceId = getSvgAttribute(markup, "style")?.match(/__VC_TRIM_(?:FILL|STROKE)_(\d+)__/)?.[1];
+      if (!sourceId || !shouldRaiseTrim(Number(sourceId))) return markup;
+
+      foreground.push(groups.map((group) => group.replace(/\sid\s*=\s*(?:"[^"]*"|'[^']*')/i, "")).join("") +
+        markup + "</g>".repeat(groups.length));
+      return "";
+    },
+  );
+
+  return content.replace(/<\/svg>\s*$/i, (closing) => foreground.join("") + closing);
+}
+
 export function getAuthoredStrokeWidths(svg: string) {
   const rules = readSvgStyles(svg);
   const widths = new Map<number, string>();

@@ -1,5 +1,5 @@
 import type { ConfiguratorSession } from "./schemas/configurator.js";
-import { CONFIGURATOR_VALUE_IDS } from "./configurator-id-rules.js";
+import { CONFIGURATOR_VALUE_IDS, getTrimSectionKeyBySourceValueId } from "./configurator-id-rules.js";
 import type {
   ActiveVisualDefinition,
   VisualActivationCondition,
@@ -9,6 +9,7 @@ import type {
 import {
   getAuthoredStrokeWidths,
   getAuthoredTrimFallbackScale,
+  moveAuthoredTrimAboveBase,
   preserveAuthoredTrimFills,
 } from "./svg-trim-geometry.js";
 
@@ -40,6 +41,12 @@ export type MaterializedVisualDefinition = {
   placement: VisualPlacement;
 };
 
+export type VisualDefinitionRenderInput = Pick<ActiveVisualDefinition,
+  "displayName" | "slot" | "runtimeSvg" | "activationConditions" | "selectedElementIds" | "elementPaints"
+> & {
+  binding: Pick<ActiveVisualDefinition["binding"], "valueId" | "sourceValueId">;
+};
+
 const DEFAULT_VISUAL_PLACEMENT: VisualPlacement = {
   targetWidth: 1080,
   targetHeight: 1350,
@@ -51,7 +58,7 @@ const DEFAULT_VISUAL_PLACEMENT: VisualPlacement = {
 };
 
 
-function replacesBaseSilhouette(definition: ActiveVisualDefinition) {
+function replacesBaseSilhouette(definition: Pick<VisualDefinitionRenderInput, "slot" | "runtimeSvg">) {
   // El reemplazo solo es válido para cuello y debe venir de una decisión
   // explícita guardada en el SVG. Los modelos históricos con el marcador
   // antiguo se mantienen; los SVG ambiguos sin marcador pasan a overlay.
@@ -766,7 +773,7 @@ function addLinearTrimPolygonTexture(
 // manga y los vuelve a dibujar allí; por eso ocultamos únicamente las tres
 // capas duplicadas del SVG dinámico antes de materializarlo.
 function suppressMisalignedFemaleSleeveLinearTrims(
-  definition: ActiveVisualDefinition,
+  definition: Pick<VisualDefinitionRenderInput, "slot" | "displayName">,
   runtimeSvg: string,
 ) {
   if (definition.slot !== "neck") {
@@ -907,7 +914,7 @@ export function getVisualElementVisibilityToken(index: number) {
 }
 
 export function materializeVisualDefinitionSvg(
-  definition: ActiveVisualDefinition,
+  definition: VisualDefinitionRenderInput,
   baseColorHex: string,
   trimSections: VisualRuntimeTrimSection[],
   context?: {
@@ -928,6 +935,10 @@ export function materializeVisualDefinitionSvg(
   let runtimeSvg = normalizeImpossibleLinePaints(definition.runtimeSvg);
   if (preserveAuthoredTrimWidth) {
     runtimeSvg = preserveAuthoredTrimFills(runtimeSvg, (sourceValueId) =>
+      Boolean(getTrimColor(trimSections, sourceValueId)),
+    );
+    runtimeSvg = moveAuthoredTrimAboveBase(runtimeSvg, (sourceValueId) =>
+      getTrimSectionKeyBySourceValueId(sourceValueId) === "cogotera" &&
       Boolean(getTrimColor(trimSections, sourceValueId)),
     );
   }

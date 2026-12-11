@@ -198,6 +198,42 @@ describe("svg-editor", () => {
     expect(runtime).toMatch(/id="area"[^>]*fill:__VC_TRIM_FILL_635__/);
     expect(runtime).toContain('d="M30 200H600V400H30"');
     expect(runtime.match(/data-vc-safe-trim-fill="true"/g)).toHaveLength(2);
+    const parsedRuntime = new DOMParser().parseFromString(runtime, "image/svg+xml");
+    expect(parsedRuntime.querySelector("parsererror")).toBeNull();
+    expect(parsedRuntime.documentElement.namespaceURI).toBe("http://www.w3.org/2000/svg");
+  });
+
+  it("muestra el mismo grosor del V - DIVIDIDO en Editor y Publicador para el mismo SVG", () => {
+    const runtimeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350" data-vc-runtime-format="2">
+      <style><![CDATA[.str0 { stroke: black; stroke-width: 360; } .fil0 { fill: black; }]]></style>
+      <g transform="translate(0 0) scale(0.05 0.05) translate(0 0)">
+        <path id="marca" class="str0" fill="none" d="M100 200H8000" style="stroke:__VC_TRIM_STROKE_628__!important;"/>
+        <path id="cogotera" class="fil0" d="M100 600H8000V940H100Z" style="stroke:__VC_TRIM_STROKE_628__!important;"/>
+        <polygon id="pieza" points="100,1200 8000,1200 8000,1650 100,1650" style="fill:__VC_TRIM_FILL_1980__!important;"/>
+      </g>
+    </svg>`;
+    const definition = {
+      displayName: "V - DIVIDIDO",
+      slot: "neck" as const,
+      binding: { valueId: 3072, sourceValueId: 562 },
+      activationConditions: [{ attributeId: 142, attributeName: "Género", sourceValueIds: [532], valueNames: ["Mujer"] }],
+      selectedElementIds: ["marca", "cogotera", "pieza"],
+      elementPaints: {},
+    };
+
+    const editor = buildRuntimePreviewDataUri(runtimeSvg, definition);
+    const publisher = materializeVisualDefinitionSvg({ ...definition, runtimeSvg }, "#cbd5e1", [
+      { valueId: 628, colorHex: "#007d8a" },
+      { valueId: 1980, colorHex: "#007d8a" },
+    ]);
+
+    expect(editor).toBe(publisher);
+    const svg = decodeURIComponent(editor.split(",")[1]!);
+    expect(svg).toMatch(/id="marca"[^>]*stroke:#007d8a/);
+    expect(svg).toContain("stroke-width: 360");
+    expect(svg).not.toContain("stroke-width:10px");
+    expect(svg).toMatch(/id="cogotera"[^>]*fill:#007d8a/);
+    expect(svg).toMatch(/id="pieza"[^>]*fill:#007d8a/);
   });
 
   it("corrige en laboratorio un runtime moderno ya guardado con path abierto", () => {
@@ -300,25 +336,10 @@ describe("svg-editor", () => {
 
   it("crea un resaltado neon aislado para la vista previa", () => {
     const indexed = indexVisualSvg(SOURCE_SVG);
-    const runtimeSvg = buildRuntimeVisualSvg({
-      normalizedSvg: indexed.normalizedSvg,
-      selectedElementIds: ["trim"],
-      elementPaints: {
-        trim: { mode: "preserve", visibilityConditions: [] },
-      },
-      placement: {
-        targetWidth: 1080,
-        targetHeight: 1350,
-        x: 0,
-        y: 0,
-        scaleX: 1,
-        scaleY: 1,
-        rotation: 0,
-      },
-    });
     const highlightDataUri = buildRuntimeHighlightPreviewDataUri(
-      runtimeSvg,
-      "fill",
+      indexed.normalizedSvg,
+      "trim",
+      { targetWidth: 1080, targetHeight: 1350, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 },
     );
     const highlightedSvg = decodeURIComponent(
       highlightDataUri.split(",")[1] ?? "",
@@ -329,11 +350,34 @@ describe("svg-editor", () => {
     expect(highlightedSvg).toContain(
       'filter="url(#vc-preview-neon-highlight)"',
     );
-    expect(highlightedSvg).toContain(
-      "fill:#39ff14!important;stroke:none!important;",
-    );
-    expect(runtimeSvg).not.toContain("vc-preview-neon-highlight");
-    expect(runtimeSvg).not.toContain("stroke:none!important");
+    const document = new DOMParser().parseFromString(highlightedSvg, "image/svg+xml");
+    expect(document.querySelector("parsererror")).toBeNull();
+    expect(document.querySelector("filter")?.getAttribute("filterUnits")).toBe("userSpaceOnUse");
+    expect(document.getElementById("body")).toBeNull();
+    expect(document.getElementById("trim")?.getAttribute("style")).toContain("fill:none!important;stroke:#39ff14!important;");
+    expect(indexed.normalizedSvg).not.toContain("vc-preview-neon-highlight");
+  });
+
+  it.each([
+    ["pieza", "#39ff14"],
+    ["horizontal", "none"],
+    ["vertical", "none"],
+  ])("mantiene visible %s de Corel aunque todavía no tenga pintura", (id, fill) => {
+    const { normalizedSvg } = indexVisualSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21590 27940">
+      <polygon id="pieza" points="3000,4000 8000,4000 8100,4050 3000,4050" fill="none" />
+      <line id="horizontal" x1="3000" x2="8000" y1="4000" y2="4000" />
+      <path id="vertical" d="M10000 3500V9000" />
+    </svg>`);
+    const preview = buildRuntimeHighlightPreviewDataUri(normalizedSvg, id, {
+      targetWidth: 1080, targetHeight: 1350, x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0,
+    });
+    const svg = decodeURIComponent(preview.split(",")[1]!);
+    const document = new DOMParser().parseFromString(svg, "image/svg+xml");
+    expect(document.querySelector("parsererror")).toBeNull();
+    expect(document.querySelectorAll("polygon,line,path")).toHaveLength(1);
+    const style = document.getElementById(id)?.getAttribute("style");
+    expect(style).toContain(`fill:${fill}!important;`);
+    expect(style).toContain("stroke-width:3px!important;vector-effect:non-scaling-stroke!important;");
   });
 
   it("materializa vivos y condiciones aunque el runtime no conserve los IDs del editor", () => {

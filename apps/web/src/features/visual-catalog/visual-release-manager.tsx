@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import type {
+  VisualCatalogProduct,
   VisualDefinitionSummary,
   VisualRelease,
   VisualReleaseChecklist,
@@ -102,8 +103,15 @@ function getDefinitionDisplayLabel(definition: VisualDefinitionSummary) {
   return `${definition.displayName}${genderValue ? ` · ${genderValue.trim()}` : ""}`;
 }
 
+function getDefinitionTemplateLabel(definition: VisualDefinitionSummary, productNames: ReadonlyMap<number, string>) {
+  return definition.binding.productTemplateIds
+    .map((id) => productNames.get(id) ?? `Plantilla ${id}`)
+    .join(", ");
+}
+
 type VisualReleaseManagerProps = {
   definitions: VisualDefinitionSummary[];
+  products: VisualCatalogProduct[];
   releases: VisualRelease[];
   activeReleaseId: string | null;
   canPublish: boolean;
@@ -125,6 +133,7 @@ type ReleaseCreateInput = {
 
 type ReleaseCreateFormProps = {
   approvedDefinitions: VisualDefinitionSummary[];
+  productNames: ReadonlyMap<number, string>;
   isBusy: boolean;
   onCreate: (input: ReleaseCreateInput) => Promise<boolean>;
 };
@@ -133,6 +142,7 @@ type ReleaseCreateFormProps = {
 // cada vez que el usuario escribe el nombre o las notas de una candidata.
 const ReleaseCreateForm = memo(function ReleaseCreateForm({
   approvedDefinitions,
+  productNames,
   isBusy,
   onCreate,
 }: ReleaseCreateFormProps) {
@@ -192,7 +202,7 @@ const ReleaseCreateForm = memo(function ReleaseCreateForm({
               <span>
                 <strong>{getDefinitionDisplayLabel(definition)}</strong>
                 <small>
-                  {definition.binding.attributeName}: {definition.binding.valueName} · version {definition.version}
+                  {definition.binding.attributeName}: {definition.binding.valueName} · v{definition.version} · {getDefinitionTemplateLabel(definition, productNames)}
                 </small>
               </span>
             </label>
@@ -214,6 +224,7 @@ const ReleaseCreateForm = memo(function ReleaseCreateForm({
 
 export function VisualReleaseManager({
   definitions,
+  products,
   releases,
   activeReleaseId,
   canPublish,
@@ -237,6 +248,10 @@ export function VisualReleaseManager({
   const definitionsById = useMemo(
     () => new Map(definitions.map((definition) => [definition.id, definition])),
     [definitions],
+  );
+  const productNames = useMemo(
+    () => new Map(products.map((product) => [product.id, product.name])),
+    [products],
   );
 
   useEffect(() => {
@@ -366,6 +381,7 @@ export function VisualReleaseManager({
 
       <ReleaseCreateForm
         approvedDefinitions={approvedDefinitions}
+        productNames={productNames}
         isBusy={isBusy}
         onCreate={handleCreateRelease}
       />
@@ -424,7 +440,7 @@ export function VisualReleaseManager({
                         {(() => {
                           const definition = definitionsById.get(definitionId);
                           return definition
-                            ? `${getDefinitionDisplayLabel(definition)} · v${definition.version}`
+                            ? `${getDefinitionDisplayLabel(definition)} · v${definition.version} · ${getDefinitionTemplateLabel(definition, productNames)}`
                             : definitionId.slice(0, 8);
                         })()}
                       </span>
