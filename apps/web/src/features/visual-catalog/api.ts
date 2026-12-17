@@ -74,9 +74,11 @@ export async function updateVisualDefinition(
 async function transitionVisualDefinition(
   definitionId: string,
   action: "submit" | "approve" | "clone",
+  includeUniform = false,
 ) {
+  const suffix = action === "clone" && includeUniform ? "?includeUniform=1" : "";
   const data = await requestJson(
-    `${ADMIN_BASE_PATH}/definitions/${definitionId}/${action}`,
+    `${ADMIN_BASE_PATH}/definitions/${definitionId}/${action}${suffix}`,
     {
       method: "POST",
     },
@@ -92,8 +94,8 @@ export async function approveVisualDefinition(definitionId: string) {
   return await transitionVisualDefinition(definitionId, "approve");
 }
 
-export async function cloneVisualDefinition(definitionId: string) {
-  return await transitionVisualDefinition(definitionId, "clone");
+export async function cloneVisualDefinition(definitionId: string, includeUniform = false) {
+  return await transitionVisualDefinition(definitionId, "clone", includeUniform);
 }
 
 export async function applySleeveTabCalibrationToAllNeckDefinitions(

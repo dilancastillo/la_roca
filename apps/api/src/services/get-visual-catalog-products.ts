@@ -339,8 +339,11 @@ export function mapVisualCatalogProducts({
 }
 
 async function loadVisualCatalogProducts(env: OdooEnv) {
-  const templates = (
-    await odooSearchRead<ProductTemplateRecord>(
+  // Ordenar por nombre y truncar a 1000 dejaba fuera Uniforme aunque Blusa sí apareciera.
+  const templates: ProductTemplateRecord[] = [];
+  const limit = 1_000;
+  for (let offset = 0; ; offset += limit) {
+    const page = await odooSearchRead<ProductTemplateRecord>(
       env,
       "product.template",
       [
@@ -348,10 +351,12 @@ async function loadVisualCatalogProducts(env: OdooEnv) {
         ["sale_ok", "=", true],
       ],
       ["id", "name"],
-      "name, id",
-      { limit: 1_000 },
-    )
-  ).filter((template) => getProductFamily(template.name) !== null);
+      "id",
+      { limit, offset },
+    );
+    templates.push(...page.filter((template) => getProductFamily(template.name) !== null));
+    if (page.length < limit) break;
+  }
 
   if (templates.length === 0) {
     return visualCatalogProductListSchema.parse({

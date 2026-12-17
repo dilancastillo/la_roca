@@ -34,6 +34,7 @@ import {
 } from "../features/preview/rendered-preview";
 import { saveDesign } from "../features/save-design/save-design";
 import { saveVisualReleaseScenario } from "../features/visual-catalog/api";
+import { NeckScopeNotice, getBlouseOnlyNeck } from "../features/visual-catalog/neck-scope-notice";
 
 function formatDateTime(value: string | null) {
   if (!value) {
@@ -744,6 +745,9 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
   }
 
   const session = sessionQuery.data;
+  const blouseOnlyNeck = catalogPreview && laboratoryView !== "baseline"
+    ? getBlouseOnlyNeck(session, state.selectedValueIds)
+    : undefined;
   const ui = uiModel;
   const isReadOnly = catalogPreview
     ? false
@@ -1322,9 +1326,13 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
             <strong>
               R{session.visualReleaseNumber ?? "?"} · Linea #{lineId}
             </strong>
+            {blouseOnlyNeck ? (
+              <NeckScopeNotice key={blouseOnlyNeck.id} definition={blouseOnlyNeck} />
+            ) : null}
             {(session.visualDefinitions?.length ?? 0) > 0 ? (
               <small>
-                Componentes de esta fotografia: {(session.visualDefinitions ?? [])
+                Componentes para esta plantilla ({session.productTemplateId}): {(session.visualDefinitions ?? [])
+                  .filter((definition) => definition.binding.productTemplateIds.includes(session.productTemplateId))
                   .map(
                     (definition) =>
                       `${definition.displayName} v${definition.version}`,

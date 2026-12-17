@@ -5,9 +5,12 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConfiguratorSession } from "@repo/shared/schemas/configurator";
 import { ConfiguratorPage } from "./configurator-page";
+import { deriveConfiguratorUi } from "../features/configurator/lib/derive-configurator-ui";
+import { getBlouseOnlyNeck } from "../features/visual-catalog/neck-scope-notice";
+import * as visualApi from "../features/visual-catalog/api";
 
-const mocks = vi.hoisted(() => ({ session: undefined as ConfiguratorSession | undefined, save: vi.fn() }));
-vi.mock("../features/auth/hooks/use-auth-session", () => ({ useAuthSession: () => ({ data: { user: { name: "Asesor", isAdmin: false } }, isLoading: false, isError: false }) }));
+const mocks = vi.hoisted(() => ({ session: undefined as ConfiguratorSession | undefined, save: vi.fn(), admin: false }));
+vi.mock("../features/auth/hooks/use-auth-session", () => ({ useAuthSession: () => ({ data: { user: { name: "Asesor", isAdmin: mocks.admin } }, isLoading: false, isError: false }) }));
 vi.mock("../features/configurator/hooks/use-configurator-session", () => ({ useConfiguratorSession: () => ({ data: mocks.session, isLoading: false, isFetching: false, isError: false }) }));
 // Never emits a PNG: validation must guide the user even while rendering is
 // pending, while a complete valid form must still refuse a stale/missing PNG.
@@ -35,12 +38,59 @@ function openPage() {
 
 describe("flujo real de guardar una línea nueva", () => {
   beforeEach(() => {
-    mocks.session = freshUniform(); mocks.save.mockReset();
+    mocks.session = freshUniform(); mocks.save.mockReset(); mocks.admin = false;
     Element.prototype.scrollIntoView = vi.fn();
     window.requestAnimationFrame = (callback) => window.setTimeout(() => callback(0), 0);
     window.cancelAnimationFrame = window.clearTimeout;
   });
   afterEach(cleanup);
+
+  it("R378 avisa cuando el cuello es solo de Blusa y la nueva candidata usa el vector en Uniforme", async () => {
+    const session = mocks.session!;
+    mocks.admin = true;
+    session.saleOrderLineId = 133;
+    session.visualReleaseNumber = 378;
+    const neck = session.attributes.find(a => a.id === 145)!.values[1]!;
+    Object.assign(neck, { id: 1163, sourceValueId: 561, name: "ENFERMERA UB" });
+    session.selectedValueIds = { "145": [1163], "142": [14200] };
+    const def = {
+      id: "cuello-ub-v3", seriesId: "cuello-ub", version: 3, displayName: neck.name,
+      slot: "neck" as const, layer: "component" as const,
+      binding: { productTemplateIds: [5], attributeId: 145, attributeName: "Modelo de cuello", valueId: 341, sourceValueId: 561, valueName: neck.name },
+      activationConditions: [{ attributeId: 142, attributeName: "Género", sourceValueIds: [14200], valueNames: ["Mujer"] }],
+      selectedElementIds: ["cuello"], elementPaints: {},
+      runtimeSvg: '<svg xmlns="http://www.w3.org/2000/svg"><path id="cuello" d="M350 150 L540 540 L730 150"/></svg>',
+    };
+    session.visualDefinitions = [def];
+    const scene = () => deriveConfiguratorUi(session, session.selectedValueIds).previewScene.uniformParts!.blouse;
+    expect(scene().neckImageSrc).toContain("blouse-model-43.svg");
+    expect(getBlouseOnlyNeck(session, { "145": [1163], "142": [] })).toBeUndefined();
+    const extended = { ...def, binding: { ...def.binding, productTemplateIds: [5, 7] } };
+    const clone = vi.spyOn(visualApi, "cloneVisualDefinition").mockResolvedValue(
+      { ...extended, status: "draft" } as Awaited<ReturnType<typeof visualApi.cloneVisualDefinition>>,
+    );
+    try {
+      render(<QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={["/lab/378/133"]}>
+          <Routes><Route path="/lab/:visualReleaseId/:saleOrderLineId" element={<ConfiguratorPage catalogPreview />} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>);
+      expect(await screen.findByText(/ENFERMERA UB v3 solo aplica a Blusa/)).toBeTruthy();
+      expect(clone).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Crear borrador para Blusa y Uniforme" }));
+      expect(await screen.findByRole("link", { name: "Revisar en Versiones" })).toBeTruthy();
+      expect(clone).toHaveBeenCalledWith(def.id, true);
+      expect(mocks.save).not.toHaveBeenCalled();
+      expect(scene().neckImageSrc).toContain("blouse-model-43.svg");
+      session.visualDefinitions = [extended];
+      expect(getBlouseOnlyNeck(session, session.selectedValueIds)).toBeUndefined();
+      expect(scene().neckImageSrc).toBeUndefined();
+      expect(scene().hasDynamicNeckVisual).toBe(true);
+      expect(decodeURIComponent(scene().garmentDetailImageSrcs?.join("") ?? "")).toContain("M350 150 L540 540 L730 150");
+    } finally {
+      clone.mockRestore();
+    }
+  });
 
   it("al guardar vacío solicita color y después talla de blusa, sin autocompletarlas", async () => {
     openPage();

@@ -583,6 +583,7 @@ app.post(
         getAppEnv(c),
         c.req.param("definitionId"),
         c.get("user").email,
+        c.req.query("includeUniform") === "1",
       );
       return c.json(
         visualDefinitionTransitionResultSchema.parse({ definition }),

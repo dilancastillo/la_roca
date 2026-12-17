@@ -620,11 +620,11 @@ export function VisualCatalogPage() {
   const location = useLocation();
   const [view, setView] = useState<
     "editor" | "catalog" | "releases" | "audit"
-  >(() =>
-    new URLSearchParams(location.search).get("tab") === "releases"
-      ? "releases"
-      : "editor",
-  );
+  >(() => {
+    const tab = new URLSearchParams(location.search).get("tab");
+    if (tab === "versions") return "catalog";
+    return tab === "releases" ? "releases" : "editor";
+  });
   const [definitions, setDefinitions] = useState<VisualDefinitionSummary[]>([]);
   const [releases, setReleases] = useState<VisualRelease[]>([]);
   const [activeReleaseId, setActiveReleaseId] = useState<string | null>(null);
@@ -639,10 +639,10 @@ export function VisualCatalogPage() {
   const isCatalogAdmin = Boolean(currentUser?.isAdmin);
 
   useEffect(() => {
-    if (!isCatalogAdmin) {
+    if (currentUser && !isCatalogAdmin) {
       setView("editor");
     }
-  }, [isCatalogAdmin]);
+  }, [currentUser, isCatalogAdmin]);
   const [products, setProducts] = useState<VisualCatalogProduct[]>([]);
   const [productsRefreshedAt, setProductsRefreshedAt] = useState("");
   const [isLoadingProducts, setIsLoadingProducts] = useState(true);
@@ -1498,6 +1498,11 @@ export function VisualCatalogPage() {
   async function handleSaveDraft() {
     clearNotices();
 
+    if (isLoadingProducts || selectedProducts.length !== selectedProductIds.length) {
+      setError("Faltan plantillas seleccionadas. Actualiza desde Odoo antes de guardar para conservar el alcance del vector.");
+      return;
+    }
+
     if (
       selectedProducts.length === 0 ||
       !selectedAttribute ||
@@ -1877,6 +1882,14 @@ export function VisualCatalogPage() {
               </label>
               <fieldset className="catalog-product-picker">
                 <legend>Plantillas donde aplica</legend>
+                {slot === "neck" && selectedProductIds.includes(5) && !selectedProductIds.includes(7) ? (
+                  <p className="catalog-inline-warning">
+                    Este cuello no se aplicará a Uniforme (7).
+                    {compatibleProducts.some((product) => product.id === 7)
+                      ? " Marca también Uniforme para usar el mismo vector en ambas prendas."
+                      : " Actualiza desde Odoo para comprobar la plantilla."}
+                  </p>
+                ) : null}
                 {canReusePublishedTemplates && publishedTemplateIds ? (
                   <button
                     type="button"

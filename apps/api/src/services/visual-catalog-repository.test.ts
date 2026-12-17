@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import * as odoo from "../lib/odoo-client.js";
+import { getVisualCatalogProducts } from "./get-visual-catalog-products.js";
+import { createVisualReleaseCandidate, getVisualReleaseCandidatePreviewDefinitionIds } from "./visual-release-repository.js";
 import {
   visualDefinitionMutationSchema,
   type VisualDefinitionMutation,
@@ -77,6 +80,64 @@ afterAll(async () => {
 });
 
 describe("integridad de definiciones visuales", () => {
+  it("recupera ENFERMERA UB para Uniforme sin alterar la versión aprobada de Blusa", async () => {
+    const testEnv = { ...env, ODOO_DB: "prueba-alcance-561" };
+    const name = "ENFERMERA UB";
+    const source = await createVisualDefinition(testEnv, {
+      ...mutation, displayName: name,
+      binding: { ...mutation.binding, productTemplateIds: [5], attributeId: 145, valueId: 341, sourceValueId: 561, valueName: name },
+    }, actorEmail);
+    await submitVisualDefinition(testEnv, source.id, actorEmail);
+    const original = await approveVisualDefinition(testEnv, source.id, actorEmail);
+    const search = vi.spyOn(odoo, "odooSearchRead").mockImplementation(
+      async (_env, model, _domain, _fields, _order, options) => {
+        if (model === "product.template") {
+          if (options?.offset === 1000) return [{ id: 7, name: "Uniforme" }];
+          if (options?.offset) throw new Error("Página inesperada");
+          return Array.from({ length: 1000 }, (_, index) => index === 0
+            ? { id: 5, name: "Blusa" } : { id: 1000 + index, name: "Otro" });
+        }
+        if (model === "product.template.attribute.value") {
+          return [
+            { id: 341, name, attribute_id: [145, "Modelo de cuello"], product_attribute_value_id: [561, name], product_tmpl_id: [5, "Blusa"] },
+            { id: 1163, name, attribute_id: [145, "Modelo de cuello"], product_attribute_value_id: [561, name], product_tmpl_id: [7, "Uniforme"] },
+          ];
+        }
+        return [];
+      },
+    );
+    const read = vi.spyOn(odoo, "odooRead").mockImplementation(async () => []);
+    try {
+      const { products } = await getVisualCatalogProducts(testEnv, { forceRefresh: true });
+      expect(products.map(product => product.id)).toEqual([5, 7]);
+      const draft = await cloneVisualDefinition(testEnv, original.id, actorEmail, true);
+      expect(draft).toMatchObject({
+        status: "draft", seriesId: original.seriesId, binding: { productTemplateIds: [5, 7], sourceValueId: 561 },
+        originalSvg: original.originalSvg, normalizedSvg: original.normalizedSvg, runtimeSvg: original.runtimeSvg,
+      });
+      expect((await listVisualDefinitions(testEnv)).find(d => d.id === original.id))
+        .toMatchObject({ status: "approved", binding: { productTemplateIds: [5] } });
+      await submitVisualDefinition(testEnv, draft.id, actorEmail);
+      const approved = await approveVisualDefinition(testEnv, draft.id, actorEmail);
+      const candidate = await createVisualReleaseCandidate(testEnv, {
+        displayName: "Cuello compartido", notes: "", changedDefinitionIds: [approved.id],
+      }, await listVisualDefinitions(testEnv), actorEmail);
+      const ids = await getVisualReleaseCandidatePreviewDefinitionIds(testEnv, candidate.id);
+      for (const templateId of [5, 7]) {
+        expect(await loadActiveVisualDefinitions(testEnv, templateId, undefined, ids))
+          .toMatchObject([{ id: approved.id, runtimeSvg: original.runtimeSvg, binding: { productTemplateIds: [5, 7] } }]);
+      }
+      const total = (await listVisualDefinitions(testEnv)).length;
+      search.mockImplementation(async () => []);
+      await getVisualCatalogProducts(testEnv, { forceRefresh: true });
+      await expect(cloneVisualDefinition(testEnv, original.id, actorEmail, true)).rejects.toThrow(/plantilla 7/);
+      expect(await listVisualDefinitions(testEnv)).toHaveLength(total);
+    } finally {
+      search.mockRestore();
+      read.mockRestore();
+    }
+  });
+
   it("acepta una definicion cuyos IDs y tokens son coherentes", () => {
     expect(visualDefinitionMutationSchema.safeParse(mutation).success).toBe(true);
   });

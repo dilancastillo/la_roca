@@ -23,6 +23,7 @@ import {
   type AppEnv,
 } from "../lib/app-env.js";
 import { normalizePostgresDatetime } from "../lib/postgres-datetime.js";
+import { assertVisualDefinitionMatchesOdoo } from "./get-visual-catalog-products.js";
 
 const storedVisualDefinitionSchema = visualDefinitionSummarySchema.extend({
   originalAssetKey: z.string().min(1),
@@ -863,14 +864,27 @@ export async function cloneVisualDefinition(
   env: Partial<AppEnv>,
   definitionId: string,
   actorEmail: string,
+  includeUniform = false,
 ) {
   const store = getStore(env);
   const current = await getVisualDefinition(env, definitionId);
+  let binding = current.binding;
+  if (includeUniform) {
+    // La blusa (5) y el uniforme (7) comparten el valor fuente, pero no el PTAV.
+    // La ampliación siempre crea otro borrador y conserva los tres SVG sin regenerarlos.
+    if (current.slot !== "neck" || !binding.sourceValueId ||
+        binding.productTemplateIds.length !== 1 || binding.productTemplateIds[0] !== 5) {
+      throw new Error("Solo se puede ampliar un cuello exclusivo de Blusa.");
+    }
+    binding = { ...binding, productTemplateIds: [5, 7] };
+    await assertVisualDefinitionMatchesOdoo(env, { ...current, binding });
+  }
   const now = new Date().toISOString();
   const id = randomUUID();
   const assetKeys = getAssetKeys(current.seriesId, id);
   const metadata = storedVisualDefinitionSchema.parse({
     ...current,
+    binding,
     id,
     // Drafts do not own a public version number. Supabase only enforces
     // uniqueness for versions greater than zero, and approval assigns the
@@ -894,6 +908,7 @@ export async function cloneVisualDefinition(
   await store.upsertMetadata(metadata);
   await appendAudit(store, id, "cloned", actorEmail, {
     clonedFrom: definitionId,
+    ...(includeUniform ? { productTemplateIds: binding.productTemplateIds } : {}),
   });
 
   return await loadDefinition(store, metadata);
