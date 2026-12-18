@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import { laboratoryNeckChangeSchema } from "@repo/shared/schemas/configurator";
 import {
   getVisualDefinitionIdentityKey,
   hasSameVisualDefinitionIdentity,
@@ -666,7 +667,7 @@ export async function getVisualRelease(env: Partial<AppEnv>, releaseId: string) 
 // Candidate laboratory previews must show the same composition that would be
 // published now: current production plus the candidate's explicit changes.
 // The immutable release snapshot remains available as the baseline view.
-export async function getVisualReleaseCandidatePreviewDefinitionIds(
+export async function getVisualReleaseCandidatePreview(
   env: Partial<AppEnv>,
   releaseId: string,
 ) {
@@ -677,15 +678,24 @@ export async function getVisualReleaseCandidatePreviewDefinitionIds(
   const activeId = await store.getActiveReleaseId();
   const active = releases.find((candidate) => candidate.id === activeId);
 
-  if (!active || active.id === release.id) {
-    return release.definitionIds;
-  }
+  const definitions = await listVisualDefinitions(env);
+  const definitionIds = !active || active.id === release.id
+    ? release.definitionIds
+    : mergeChangedDefinitionsIntoSnapshot(active.definitionIds, release.changedDefinitionIds, definitions);
+  // A Blusa-only revision can be filtered out when resolving the Uniforme snapshot.
+  // Preserve its selection metadata separately, never its SVG, for the lab notice.
+  const changed = new Set(release.changedDefinitionIds);
+  const neckChanges = definitions
+    .filter(d => d.slot === "neck" && changed.has(d.id))
+    .map(d => laboratoryNeckChangeSchema.parse(d));
+  return { release, definitionIds, neckChanges };
+}
 
-  return mergeChangedDefinitionsIntoSnapshot(
-    active.definitionIds,
-    release.changedDefinitionIds,
-    await listVisualDefinitions(env),
-  );
+export async function getVisualReleaseCandidatePreviewDefinitionIds(
+  env: Partial<AppEnv>,
+  releaseId: string,
+) {
+  return (await getVisualReleaseCandidatePreview(env, releaseId)).definitionIds;
 }
 
 export async function createVisualReleaseCandidate(

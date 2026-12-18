@@ -156,8 +156,8 @@ function areActivationConditionsSelected(
   );
 }
 
-function isBindingSelected(
-  definition: ActiveVisualDefinition,
+export function matchesVisualSelection(
+  definition: Pick<ActiveVisualDefinition, "binding" | "activationConditions">,
   session: ConfiguratorSession,
   selectedValueIds: Record<string, number[]>,
 ) {
@@ -166,15 +166,12 @@ function isBindingSelected(
 
   // PTAV IDs can be reused for a different option in another database.
   // An explicit source binding must win over a coincidentally equal PTAV.
-  if (definition.binding.sourceValueId === undefined) {
-    return selectedIds.includes(definition.binding.valueId);
-  }
-
-  return getSelectedSourceValueIds(
-    session,
-    selectedValueIds,
-    definition.binding.attributeId,
-  ).has(definition.binding.sourceValueId);
+  const matchesBinding = definition.binding.sourceValueId === undefined
+    ? selectedIds.includes(definition.binding.valueId)
+    : getSelectedSourceValueIds(session, selectedValueIds, definition.binding.attributeId)
+        .has(definition.binding.sourceValueId);
+  return matchesBinding &&
+    areActivationConditionsSelected(definition.activationConditions, session, selectedValueIds);
 }
 
 function normalizeNonGenderConditions(definition: ActiveVisualDefinition) {
@@ -858,12 +855,7 @@ export function getSelectedVisualDefinitions(
     return newestDefinitionBySeriesLayer.get(key)?.id === definition.id &&
       definition.binding.productTemplateIds.includes(session.productTemplateId) &&
       isSlotSupportedByManifest(definition.slot, manifestKey) &&
-      isBindingSelected(definition, session, selectedValueIds) &&
-      areActivationConditionsSelected(
-        definition.activationConditions,
-        session,
-        selectedValueIds,
-      );
+      matchesVisualSelection(definition, session, selectedValueIds);
   });
 
   // Una release puede guardar revisiones históricas del mismo cuello o

@@ -63,7 +63,7 @@ import {
 import {
   approveVisualRelease,
   createVisualReleaseCandidate,
-  getVisualReleaseCandidatePreviewDefinitionIds,
+  getVisualReleaseCandidatePreview,
   getVisualRelease,
   listVisualReleaseAuditEvents,
   listVisualReleaseScenarios,
@@ -744,19 +744,17 @@ app.get(
   "/admin/visual-catalog/releases/:releaseId/preview-session/:saleOrderLineId",
   async (c) => {
     try {
-      const release = await getVisualRelease(getAppEnv(c), c.req.param("releaseId"));
+      const releaseId = c.req.param("releaseId");
       const saleOrderLineId = Number(c.req.param("saleOrderLineId"));
       if (!Number.isFinite(saleOrderLineId) || saleOrderLineId <= 0) {
         return c.json({ error: "saleOrderLineId invalido" }, 400);
       }
-      const definitionIds = c.req.query("view") === "baseline"
-        ? release.baselineDefinitionIds
-        : await getVisualReleaseCandidatePreviewDefinitionIds(
-            getAppEnv(c),
-            release.id,
-          );
+      const preview = c.req.query("view") === "baseline"
+        ? null
+        : await getVisualReleaseCandidatePreview(getAppEnv(c), releaseId);
+      const release = preview?.release ?? await getVisualRelease(getAppEnv(c), releaseId);
       const session = await getConfiguratorSession(getAppEnv(c), saleOrderLineId, {
-        visualDefinitionIdsOverride: definitionIds,
+        visualDefinitionIdsOverride: preview?.definitionIds ?? release.baselineDefinitionIds,
         visualReleaseId: release.id,
         pinActiveVisualRelease: false,
       });
@@ -770,6 +768,7 @@ app.get(
         : null;
       return c.json(configuratorSessionSchema.parse({
         ...session,
+        ...(preview && session.productTemplateId === 7 ? { laboratoryNeckChanges: preview.neckChanges } : {}),
         ...(scenario
           ? {
               selectedValueIds: scenario.selectedValueIds,

@@ -44,6 +44,11 @@ export const configuratorStatusSchema = z.object({
   generatedAt: z.string().datetime().nullable(),
 });
 
+// Only the laboratory needs these references. They are not assets to render or pin.
+export const laboratoryNeckChangeSchema = activeVisualDefinitionSchema.pick({
+  id: true, displayName: true, version: true, binding: true, activationConditions: true,
+});
+
 export const configuratorSessionSchema = z.object({
   saleOrderLineId: z.number(),
   saleOrderId: z.number(),
@@ -69,6 +74,7 @@ export const configuratorSessionSchema = z.object({
   ).optional(),
   warnings: z.array(z.string()).default([]),
   visualDefinitions: z.array(activeVisualDefinitionSchema).optional(),
+  laboratoryNeckChanges: z.array(laboratoryNeckChangeSchema).optional(),
   sharedSleeveTabCalibration: sleeveTabCalibrationSchema.optional(),
   visualReleaseId: z.string().uuid().nullable().optional(),
   visualReleaseNumber: z.number().int().positive().nullable().optional(),

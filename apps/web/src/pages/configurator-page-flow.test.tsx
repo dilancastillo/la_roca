@@ -92,6 +92,49 @@ describe("flujo real de guardar una línea nueva", () => {
     }
   });
 
+  it("avisa si Uniforme aún dibuja un cuello anterior y solo Blusa recibe la corrección", async () => {
+    const session = mocks.session!;
+    mocks.admin = true;
+    const neck = session.attributes.find(a => a.id === 145)!.values[1]!;
+    Object.assign(neck, { id: 1163, sourceValueId: 561, name: "ENFERMERA UB" });
+    session.selectedValueIds = { "145": [1163], "142": [14200] };
+    const change = {
+      id: "blusa-v12", displayName: neck.name, version: 12,
+      binding: { productTemplateIds: [5], attributeId: 145, attributeName: "Modelo de cuello", valueId: 341, sourceValueId: 561, valueName: neck.name },
+      activationConditions: [{ attributeId: 142, attributeName: "Género", sourceValueIds: [14200], valueNames: ["Mujer"] }],
+    };
+    const previous = {
+      ...change, id: "compartido-v11", seriesId: "cuello", version: 11,
+      slot: "neck" as const, layer: "component" as const,
+      binding: { ...change.binding, productTemplateIds: [5, 7] },
+      selectedElementIds: ["cuello"], elementPaints: {},
+      runtimeSvg: '<svg xmlns="http://www.w3.org/2000/svg"><path id="cuello" d="M350 150 L540 511 L730 150"/></svg>',
+    };
+    session.visualDefinitions = [previous];
+    const notice = () => getBlouseOnlyNeck(session, session.selectedValueIds);
+    expect(notice()).toBeUndefined();
+    session.laboratoryNeckChanges = [];
+    expect(notice()).toBeUndefined();
+    session.laboratoryNeckChanges = [{ ...change, binding: { ...change.binding, sourceValueId: 562 } }];
+    expect(notice()).toBeUndefined();
+    session.laboratoryNeckChanges = [change, previous];
+    expect(notice()).toBeUndefined();
+    session.laboratoryNeckChanges = [change];
+    expect(getBlouseOnlyNeck(session, { "145": [1163], "142": [] })).toBeUndefined();
+    expect(notice()).toMatchObject({ id: change.id, shown: "ENFERMERA UB v11" });
+    render(<QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={["/lab/378/133"]}>
+        <Routes><Route path="/lab/:visualReleaseId/:saleOrderLineId" element={<ConfiguratorPage catalogPreview />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>);
+    expect(await screen.findByText(/ENFERMERA UB v12 solo aplica a Blusa/)).toBeTruthy();
+    expect(screen.getByText(/se muestra ENFERMERA UB v11/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Base inicial" }));
+    expect(screen.queryByText(/ENFERMERA UB v12 solo aplica/)).toBeNull();
+    expect(session.visualDefinitions).toEqual([previous]);
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+
   it("al guardar vacío solicita color y después talla de blusa, sin autocompletarlas", async () => {
     openPage();
     fireEvent.click(await screen.findByRole("button", { name: "Guardar diseno" }));

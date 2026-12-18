@@ -16,6 +16,7 @@ import {
   approveVisualRelease,
   createVisualReleaseCandidate,
   getActiveVisualRelease,
+  getVisualReleaseCandidatePreview,
   getVisualReleaseCandidatePreviewDefinitionIds,
   getOrCreateLineVisualRelease,
   listVisualReleaseScenarios,
@@ -705,7 +706,11 @@ describe("visual release repository", () => {
     const candidate = await makeApprovedCandidate("Corrección V - DIVIDIDO Mujer", [narrowed.id]);
 
     expect((await getActiveVisualRelease(env))?.id).toBe(active.id);
-    const previewIds = await getVisualReleaseCandidatePreviewDefinitionIds(env, candidate.id);
+    const { definitionIds: previewIds, neckChanges } = await getVisualReleaseCandidatePreview(env, candidate.id);
+    expect(neckChanges).toEqual([{
+      id: narrowed.id, displayName: narrowed.displayName, version: narrowed.version,
+      binding: narrowed.binding, activationConditions: narrowed.activationConditions,
+    }]);
     expect(previewIds).toEqual(expect.arrayContaining([narrowed.id, woman.id, man.id]));
     expect(previewIds.at(-1)).toBe(narrowed.id);
 
@@ -717,6 +722,7 @@ describe("visual release repository", () => {
     expect(template5.map(({ id }) => id)).not.toContain(woman.id);
     expect(template7.map(({ id }) => id)).toContain(woman.id);
     expect(template7.map(({ id }) => id)).not.toContain(narrowed.id);
+    expect(neckChanges[0]?.id).toBe(narrowed.id);
     expect(template5.map(({ id }) => id)).toContain(man.id);
     expect(template7.map(({ id }) => id)).toContain(man.id);
 

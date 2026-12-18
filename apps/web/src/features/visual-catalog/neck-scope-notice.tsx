@@ -1,22 +1,29 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { ConfiguratorSession } from "@repo/shared/schemas/configurator";
-import type { ActiveVisualDefinition } from "@repo/shared/schemas/visual-catalog";
-import { getSelectedVisualDefinitions } from "@repo/shared/visual-catalog-runtime";
+import { getSelectedVisualDefinitions, matchesVisualSelection } from "@repo/shared/visual-catalog-runtime";
 import { cloneVisualDefinition } from "./api";
 
 export function getBlouseOnlyNeck(session: ConfiguratorSession, selection: Record<string, number[]>) {
-  if (session.productTemplateId !== 7 || !session.visualDefinitions?.length) return;
+  if (session.productTemplateId !== 7) return;
   const manifest = "blusa-antifluido-t180";
-  if (getSelectedVisualDefinitions(session, selection, manifest).some(d => d.slot === "neck")) return;
-  // Diagnóstico del laboratorio. No ampliar la candidata ni el diseño de la línea al dibujar.
-  const matching = getSelectedVisualDefinitions(
+  const visible = getSelectedVisualDefinitions(session, selection, manifest).filter(d => d.slot === "neck");
+  const changes = session.laboratoryNeckChanges;
+  if (visible.length && (!changes || visible.some(d => changes.some(c => c.id === d.id)))) return;
+  // Older APIs only expose the resolved snapshot. Never infer an update from
+  // an unrelated historical Blusa revision when the explicit changes are known.
+  const candidates = changes ?? getSelectedVisualDefinitions(
     { ...session, productTemplateId: 5 }, selection, manifest,
-  ).filter(d => d.slot === "neck" && d.binding.sourceValueId && d.binding.productTemplateIds.length === 1);
-  return matching.length === 1 ? matching[0] : undefined;
+  ).filter(d => d.slot === "neck");
+  const matching = candidates.filter(d =>
+    d.binding.sourceValueId && d.binding.productTemplateIds.length === 1 &&
+    d.binding.productTemplateIds[0] === 5 && matchesVisualSelection(d, session, selection),
+  );
+  if (matching.length !== 1) return;
+  return { ...matching[0]!, shown: visible.map(d => `${d.displayName} v${d.version}`).join(", ") };
 }
 
-export function NeckScopeNotice({ definition }: { definition: ActiveVisualDefinition }) {
+export function NeckScopeNotice({ definition }: { definition: NonNullable<ReturnType<typeof getBlouseOnlyNeck>> }) {
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState(false);
   const [error, setError] = useState("");
@@ -40,7 +47,8 @@ export function NeckScopeNotice({ definition }: { definition: ActiveVisualDefini
   return (
     <div className="catalog-inline-warning">
       <strong>{definition.displayName} v{definition.version} solo aplica a Blusa (5).</strong>
-      <p>Esta línea usa Uniforme (7). La candidata muestra el cuello del catálogo base.</p>
+      <p>En Uniforme (7) se muestra {definition.shown || "el cuello del catálogo base"}.
+        {" "}Si el cambio también debe aplicarse a Uniforme, crea un borrador para ambas prendas.</p>
       {created ? (
         <p role="status">
           Borrador creado con el mismo SVG para ambas prendas.{" "}

@@ -716,7 +716,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
     const errorMessage =
       baselineSessionQuery.error instanceof Error
         ? baselineSessionQuery.error.message
-        : "No se pudo reconstruir la version publicada para comparar.";
+        : "No se pudo reconstruir la base de la candidata para comparar.";
 
     return (
       <main className="page-state">
@@ -1356,7 +1356,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
               className={laboratoryView === "baseline" ? "is-active" : ""}
               onClick={() => setLaboratoryView("baseline")}
             >
-              Publicada
+              Base inicial
             </button>
             <button
               type="button"
@@ -1616,7 +1616,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
                 />
               </figure>
               <figure>
-                <figcaption>Version publicada</figcaption>
+                <figcaption>Base al crear la candidata</figcaption>
                 <DesignPreviewCanvas
                   scene={baselineUiModel.previewScene}
                   renderKey={baselinePreviewSceneKey}
