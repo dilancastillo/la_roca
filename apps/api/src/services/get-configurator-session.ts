@@ -361,14 +361,18 @@ function toMany2oneName(value: Many2one): string | undefined {
   return value[1];
 }
 
-function normalizeGraphicManifestKey(productName: string): string {
-  return productName
+export function normalizeGraphicManifestKey(productName: string, productTemplateId: number): string {
+  const key = productName
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+  if (productTemplateId === 8 && /^uniforme-uniboyaca-de-medicina(-practicas)?$/.test(key)) {
+    return "uniforme";
+  }
+  return key;
 }
 
 function normalizeComparableText(value: string) {
@@ -1154,7 +1158,7 @@ export async function getConfiguratorSession(
     productId: product.id,
     productTemplateId,
     productName,
-    graphicManifestKey: normalizeGraphicManifestKey(productName),
+    graphicManifestKey: normalizeGraphicManifestKey(productName, productTemplateId),
     attributes: sortedAttributes,
     selectedValueIds: selectedValueIdsWithDefaults,
     customValuesByValueId,

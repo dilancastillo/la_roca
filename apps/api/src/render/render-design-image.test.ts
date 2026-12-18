@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import sharp from "sharp";
+import { buildLogoMarker } from "@repo/shared/logo-preview";
 import { describe, expect, it } from "vitest";
 import type { AutomationRenderScene } from "./derive-render-scene.js";
 import {
@@ -781,8 +782,35 @@ const straightBackNeckModelsWithoutUpperContour = new Set([
 ]);
 
 describe("renderDesignImage", () => {
+  it("pinta el logo horizontal en el bolsillo, conserva su proporción y deja el otro marcador", async () => {
+    const png = await sharp({
+      create: { width: 100, height: 30, channels: 3, background: "#ff00ff" },
+    }).png().toBuffer();
+    const logoMarker = buildLogoMarker([
+      { id: 123, name: "Pecho derecho", sourceValueId: 575 },
+      { id: 234, name: "Bolsillo de pecho izquierdo", sourceValueId: 572 },
+      { id: 345, name: "Espalda", sourceValueId: 2121 },
+    ], {
+      234: { dataBase64: png.toString("base64"), filename: "prueba.png", mimeType: "image/png" },
+    });
+    const result = await renderDesignImage({ ...baseScene, logoMarker });
+    const { data, info } = await sharp(result).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    function rgb(x: number, y: number) {
+      const offset = (y * info.width + x) * 3;
+      return [...data.subarray(offset, offset + 3)];
+    }
+    expect(rgb(330, 430)).toEqual([22, 119, 255]);
+    expect(rgb(570, 455)).toEqual([255, 0, 255]);
+    expect(rgb(605, 455)).toEqual([255, 0, 255]);
+    expect(rgb(570, 480)).not.toEqual([255, 0, 255]);
+    expect(rgb(570, 480)).not.toEqual([22, 119, 255]);
+  }, 30000);
+
   it("no proyecta un logo de espalda sobre el frente", () => {
     expect(getLogoMarkerPositions("Espalda", [2121])).toEqual([]);
+    expect(getLogoMarkerPositions("Bolsillo de pecho derecho", [573])).toEqual([
+      { x: 330, y: 455 },
+    ]);
     expect(getLogoMarkerPositions("Pecho izquierdo", [574])).toEqual([
       { x: 595, y: 430 },
     ]);

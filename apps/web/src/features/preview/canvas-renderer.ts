@@ -8,7 +8,7 @@ import {
   isPantsKneePatchTypeAllowedForModel,
   type PantsKneeTrimSection,
 } from "@repo/shared/pants-knee-patch-rules";
-import { CONFIGURATOR_VALUE_IDS } from "@repo/shared/configurator-id-rules";
+import { getLogoSpots, LOGO_IMAGE_SIZE, type LogoMarker } from "@repo/shared/logo-preview";
 
 const CANVAS_WIDTH = 900;
 const CANVAS_HEIGHT = 1200;
@@ -594,15 +594,6 @@ const BACK_NECK_STRAIGHT_VERTICAL_OFFSET = 8;
 const BACK_NECK_LOWERED_STRAIGHT_VERTICAL_OFFSET = 14;
 const BACK_NECK_OVAL_VERTICAL_OFFSET = 20;
 const BACK_NECK_OVERLAY_VERTICAL_OFFSET = 4;
-const LOGO_MARKER_POSITIONS = {
-  chestLeft: { x: 595, y: 430 },
-  chestRight: { x: 330, y: 430 },
-  chestPocketLeft: { x: 570, y: 455 },
-  lowerLeft: { x: 585, y: 850 },
-  lowerRight: { x: 355, y: 850 },
-  rightSleeve: { x: 170, y: 408 },
-  leftSleeve: { x: 742, y: 408 },
-} as const;
 const SLEEVE_TAB_MARKER_POSITIONS = [
   // Posición aprobada para el modelo de blusa. Es fija para que el catálogo,
   // el preview y la imagen publicada siempre coincidan.
@@ -1871,94 +1862,6 @@ export function shouldCloseBlouseNeckMask(
   );
 }
 
-function getLogoMarkerPositions(placement: string, sourceValueIds: number[] = []) {
-  const positions: Array<{ x: number; y: number }> = [];
-  const sourcePlacements = Object.entries(CONFIGURATOR_VALUE_IDS.logoPlacement);
-
-  for (const [placementKey, ids] of sourcePlacements) {
-    if (!ids.some((id) => sourceValueIds.includes(id))) {
-      continue;
-    }
-
-    // El lienzo es la vista frontal de la prenda. Un marcador de espalda
-    // proyectado sobre ella se confundía con un logo de pecho; la selección
-    // sigue guardándose y mostrando su etiqueta, pero no se inventa una
-    // posición frontal para un logo que pertenece al reverso.
-    if (placementKey === "back") {
-      continue;
-    }
-
-    positions.push(
-      LOGO_MARKER_POSITIONS[
-        placementKey as Exclude<keyof typeof LOGO_MARKER_POSITIONS, "back">
-      ],
-    );
-  }
-
-  if (positions.length > 0) {
-    return positions;
-  }
-
-  const selectedPlacements = placement
-    .split(",")
-    .map((value) => normalize(value))
-    .filter(Boolean);
-
-  for (const key of selectedPlacements) {
-    if (
-      key.includes("bolsillo") &&
-      key.includes("pecho") &&
-      key.includes("izquierd")
-    ) {
-      positions.push(LOGO_MARKER_POSITIONS.chestPocketLeft);
-      continue;
-    }
-
-    if (
-      key.includes("bolsillo") &&
-      key.includes("inferior") &&
-      key.includes("izquierd")
-    ) {
-      positions.push(LOGO_MARKER_POSITIONS.lowerLeft);
-      continue;
-    }
-
-    if (
-      key.includes("bolsillo") &&
-      key.includes("inferior") &&
-      key.includes("derech")
-    ) {
-      positions.push(LOGO_MARKER_POSITIONS.lowerRight);
-      continue;
-    }
-
-    if (key.includes("pecho") && key.includes("izquierd")) {
-      positions.push(LOGO_MARKER_POSITIONS.chestLeft);
-      continue;
-    }
-
-    if (key.includes("pecho") && key.includes("derech")) {
-      positions.push(LOGO_MARKER_POSITIONS.chestRight);
-      continue;
-    }
-
-    if (key.includes("espalda")) {
-      // Véase la nota anterior: esta es una vista frontal.
-      continue;
-    }
-
-    if (key.includes("manga") && key.includes("derech")) {
-      positions.push(LOGO_MARKER_POSITIONS.rightSleeve);
-      continue;
-    }
-
-    if (key.includes("manga") && key.includes("izquierd")) {
-      positions.push(LOGO_MARKER_POSITIONS.leftSleeve);
-    }
-  }
-
-  return positions;
-}
 
 function isSvgDataUri(src: string) {
   return /^data:image\/svg\+xml(?:;[^,]+)?,/i.test(src);
@@ -4301,20 +4204,24 @@ async function drawChestPocketOverlay(
   context.restore();
 }
 
-function drawLogoMarker(
-  context: CanvasRenderingContext2D,
-  placement: string,
-  sourceValueIds?: number[],
-) {
-  const positions = getLogoMarkerPositions(placement, sourceValueIds);
-
-  if (positions.length === 0) {
-    return;
-  }
-
+async function drawLogoMarker(context: CanvasRenderingContext2D, marker: LogoMarker) {
+  const positions = getLogoSpots(marker);
   context.save();
-
   for (const position of positions) {
+    if (position.imageSrc) {
+      // El archivo original puede ser un SVG. Se decodifica como imagen aislada,
+      // sin aplicar las reglas de color o de recorte de los componentes textiles.
+      const image = new Image();
+      image.src = position.imageSrc;
+      const loaded = await image.decode().then(() => true, () => false);
+      if (loaded && image.naturalWidth && image.naturalHeight) {
+        const scale = LOGO_IMAGE_SIZE / Math.max(image.naturalWidth, image.naturalHeight);
+        const width = image.naturalWidth * scale;
+        const height = image.naturalHeight * scale;
+        context.drawImage(image, position.x - width / 2, position.y - height / 2, width, height);
+        continue;
+      }
+    }
     context.beginPath();
     context.fillStyle = LOGO_MARKER_OUTLINE;
     context.arc(
@@ -6413,11 +6320,7 @@ async function composeSingleDesign(
     }
 
     if (scene.logoMarker && isBlouseScene(scene, baseAssetSrc)) {
-      drawLogoMarker(
-        context,
-        scene.logoMarker.placement,
-        scene.logoMarker.sourceValueIds,
-      );
+      await drawLogoMarker(context, scene.logoMarker);
     }
 
     if (sleeveTabTrimColor && isBlouseScene(scene, baseAssetSrc)) {

@@ -4689,6 +4689,18 @@ describe("deriveAutomationRenderScene", () => {
     });
   });
 
+  it("recupera el logo del bolsillo de la línea de Odoo sin duplicar el prefijo", () => {
+    const src = "data:image/png;base64,QUJD";
+    const scene = deriveAutomationRenderScene({
+      ...session,
+      existingLogoAttachments: [{
+        placementValueId: 7001, placementLabel: "Bolsillo de pecho izquierdo",
+        filename: "heredado.png", mimeType: "image/png", dataBase64: src,
+      }],
+    }, { ...session.selectedValueIds, "102": [6101], "120": [7001] });
+    expect(scene.logoMarker?.spots).toEqual([{ x: 570, y: 455, imageSrc: src }]);
+  });
+
   it("no muestra punto de logo cuando la seleccion es Sin logo", () => {
     const scene = deriveAutomationRenderScene(session, {
       ...session.selectedValueIds,

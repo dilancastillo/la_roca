@@ -1,3 +1,4 @@
+import { buildLogoMarker, logosByPlacement, type LogoMarker } from "@repo/shared/logo-preview";
 import type { ConfiguratorSession } from "@repo/shared/schemas/configurator";
 import type { VisualPlacement } from "@repo/shared/schemas/visual-catalog";
 import {
@@ -109,10 +110,7 @@ export type PreviewScene = {
   auxiliaryPocketImageSrc?: string | undefined;
   chestPocketType?: string | undefined;
   chestPocketImageSrc?: string | undefined;
-  logoMarker?: {
-    placement: string;
-    sourceValueIds?: number[] | undefined;
-  } | undefined;
+  logoMarker?: LogoMarker | undefined;
   trimSections: Array<{
     valueId: number;
     sourceValueId?: number | undefined;
@@ -1995,6 +1993,7 @@ export function sanitizeSelectedValueIdsForHiddenTextAttributes(
 function deriveSingleConfiguratorUi(
   session: ConfiguratorSession,
   selectedValueIds: Record<string, number[]>,
+  logoAttachments: Parameters<typeof buildLogoMarker>[1] = {},
 ): ConfiguratorUiModel {
   const catalog = getProductAssetCatalog(session.graphicManifestKey);
   const hiddenConditionalAttributeIds = getHiddenConditionalAttributeIds(
@@ -2599,18 +2598,7 @@ function deriveSingleConfiguratorUi(
               selectedChestPocketModel,
             ) ?? getDefaultChestPocketImageSource(session.graphicManifestKey)
           : undefined,
-      logoMarker: hasLogoSelection
-        ? {
-            placement: activeLogoOptions.map((option) => option.name).join(", "),
-            ...(() => {
-              const sourceValueIds = activeLogoOptions.flatMap((option) =>
-                option.sourceValueId === undefined ? [] : [option.sourceValueId],
-              );
-
-              return sourceValueIds.length > 0 ? { sourceValueIds } : {};
-            })(),
-          }
-        : undefined,
+      logoMarker: hasLogoSelection ? buildLogoMarker(activeLogoOptions, logoAttachments) : undefined,
       trimSections,
     },
     logoSelection:
@@ -2631,12 +2619,13 @@ function deriveSingleConfiguratorUi(
 export function deriveConfiguratorUi(
   session: ConfiguratorSession,
   selectedValueIds: Record<string, number[]>,
+  logoAttachments: Parameters<typeof buildLogoMarker>[1] = logosByPlacement(session.existingLogoAttachments),
 ): ConfiguratorUiModel {
   if (!isUniformeSession(session)) {
-    return deriveSingleConfiguratorUi(session, selectedValueIds);
+    return deriveSingleConfiguratorUi(session, selectedValueIds, logoAttachments);
   }
 
-  const baseUi = deriveSingleConfiguratorUi(session, selectedValueIds);
+  const baseUi = deriveSingleConfiguratorUi(session, selectedValueIds, logoAttachments);
   const blouseUi = deriveSingleConfiguratorUi(
     {
       ...session,
@@ -2644,6 +2633,7 @@ export function deriveConfiguratorUi(
       graphicManifestKey: "blusa-antifluido-t180",
     },
     selectedValueIds,
+    logoAttachments,
   );
   const pantsUi = deriveSingleConfiguratorUi(
     {

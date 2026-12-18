@@ -2,12 +2,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildConfiguratorStateDescription } from "./configurator-state-metadata.js";
 import {
   getConfiguratorSession,
+  normalizeGraphicManifestKey,
   applyFirstOptionDefaults,
   resolvePinnedVisualDefinitionIds,
   resolveOdooOptionImageSrc,
   resolveSelectedIdsForAttributeValues,
   toOdooImageDataUri,
 } from "./get-configurator-session.js";
+
+it("reconoce Medicina Uniboyacá solo en su plantilla", () => {
+  const name = "Uniforme Uniboyacá de Medicina Prácticas";
+  expect(normalizeGraphicManifestKey(name, 8)).toBe("uniforme");
+  expect(normalizeGraphicManifestKey(name, 9)).not.toBe("uniforme");
+  expect(normalizeGraphicManifestKey("Bata", 8)).toBe("bata");
+});
 
 describe("resolvePinnedVisualDefinitionIds", () => {
   it("usa el catalogo actual para adjuntos antiguos de lineas editables", () => {

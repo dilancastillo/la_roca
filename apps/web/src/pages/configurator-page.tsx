@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { logoImageSrc, logosByPlacement } from "@repo/shared/logo-preview";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type {
   ConfiguratorSession,
@@ -415,8 +416,11 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
   const [scenarioName, setScenarioName] = useState(
     scenarioId ? "Escenario recuperado" : `Prueba linea ${saleOrderLineId ?? ""}`,
   );
-  const [logoAttachments, setLogoAttachments] =
-    useState<Record<number, UploadedAttachment>>({});
+  const [logoEdits, setLogoEdits] = useState<{
+    lineId: number;
+    files: Record<number, UploadedAttachment>;
+  } | null>(null);
+  const pendingLogos = useRef(new Map<number, File>());
   const [logoUploadError, setLogoUploadError] = useState<string | null>(null);
   const [isLogoUploadExpanded, setIsLogoUploadExpanded] = useState(true);
   const [isLogoUploadActive, setIsLogoUploadActive] = useState(false);
@@ -472,40 +476,26 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
     setInvalidCustomValueIds(new Set());
   }, [lineId, sessionQuery.data, sessionQuery.isFetching]);
 
-  useEffect(() => {
-    const existing = sessionQuery.data?.existingLogoAttachments ?? [];
-    if (existing.length === 0) {
-      return;
-    }
-
-    // A duplicated Odoo line already owns its copied binary fields. Seed the
-    // upload state from those fields so it can be saved immediately; choosing
-    // “Cambiar imagen” replaces only this line's data.
-    setLogoAttachments((current) => {
-      if (Object.keys(current).length > 0) {
-        return current;
-      }
-
-      return Object.fromEntries(
-        existing.map((attachment) => [
-          attachment.placementValueId,
-          {
-            filename: attachment.filename,
-            mimeType: attachment.mimeType,
-            dataBase64: attachment.dataBase64,
-          },
-        ]),
-      );
-    });
-  }, [lineId, sessionQuery.data?.existingLogoAttachments]);
+  // Una copia de Odoo puede traer imágenes. Cada edición pertenece solo a su línea.
+  const savedLogos = useMemo(
+    () => logosByPlacement(sessionQuery.data?.existingLogoAttachments),
+    [sessionQuery.data?.existingLogoAttachments],
+  );
+  const logoAttachments = logoEdits?.lineId === lineId ? logoEdits.files : savedLogos;
+  function setLogoAttachments(update: (current: Record<number, UploadedAttachment>) => Record<number, UploadedAttachment>) {
+    setLogoEdits((current) => ({
+      lineId,
+      files: update(current?.lineId === lineId ? current.files : savedLogos),
+    }));
+  }
 
   const uiModel = useMemo(() => {
     if (!sessionQuery.data) {
       return null;
     }
 
-    return deriveConfiguratorUi(sessionQuery.data, state.selectedValueIds);
-  }, [sessionQuery.data, state.selectedValueIds]);
+    return deriveConfiguratorUi(sessionQuery.data, state.selectedValueIds, logoAttachments);
+  }, [sessionQuery.data, state.selectedValueIds, logoAttachments]);
 
   const baselineUiModel = useMemo(() => {
     if (!catalogPreview || !baselineSessionQuery.data) {
@@ -515,15 +505,17 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
     return deriveConfiguratorUi(
       baselineSessionQuery.data,
       state.selectedValueIds,
+      logoAttachments,
     );
-  }, [baselineSessionQuery.data, catalogPreview, state.selectedValueIds]);
+  }, [baselineSessionQuery.data, catalogPreview, state.selectedValueIds, logoAttachments]);
 
   useEffect(() => {
     if (uiModel?.logoSelection) {
       return;
     }
 
-    setLogoAttachments({});
+    pendingLogos.current.clear();
+    setLogoEdits(null);
     setLogoUploadError(null);
     setIsLogoUploadActive(false);
     setIsLogoUploadExpanded(true);
@@ -568,6 +560,8 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
     }
 
     previousLineIdRef.current = lineId;
+    pendingLogos.current.clear();
+    setLogoEdits(null);
     hasInitializedExpandedAttributeRef.current = false;
     setExpandedAttributeId(null);
     setLastEditedAttributeId(null);
@@ -1056,7 +1050,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
       return;
     }
 
-    if (!file.type.startsWith("image/")) {
+    if (!LOGO_ATTACHMENT_ACCEPT.split(",").includes(file.type)) {
       setLogoUploadError("Carga un archivo de imagen valido para el logo.");
       return;
     }
@@ -1066,22 +1060,30 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
       return;
     }
 
+    const pending = pendingLogos.current;
+    pending.set(placementValueId, file);
     try {
-      const dataBase64 = await readFileAsBase64(file);
-      setLogoAttachments((current) => ({
-        ...current,
-        [placementValueId]: {
+      const attachment = {
         filename: file.name,
-        mimeType: file.type || "application/octet-stream",
-        dataBase64,
-        },
-      }));
+        mimeType: file.type,
+        dataBase64: await readFileAsBase64(file),
+      };
+      const src = logoImageSrc(attachment);
+      if (!src) throw new Error("La imagen del logo está vacía o tiene un formato inválido.");
+      const image = new Image();
+      image.src = src;
+      await image.decode().catch(() => { throw new Error("No se pudo abrir la imagen del logo."); });
+      if (pending.get(placementValueId) !== file) return;
+      setLogoAttachments((current) => ({ ...current, [placementValueId]: attachment }));
     } catch (error) {
+      if (pending.get(placementValueId) !== file) return;
       setLogoUploadError(
         error instanceof Error
           ? error.message
           : "No se pudo leer la imagen del logo.",
       );
+    } finally {
+      if (pending.get(placementValueId) === file) pending.delete(placementValueId);
     }
   }
 
@@ -1089,6 +1091,10 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
     event.preventDefault();
     setSaveMessage(null);
     setSaveError(null);
+    if (pendingLogos.current.size) {
+      setSaveError("Espera a que termine de cargar el logo antes de guardar.");
+      return;
+    }
 
     if (isReadOnly) {
       setSaveError("La linea esta en modo lectura y no acepta nuevos cambios.");
@@ -1509,6 +1515,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
                             }}
                             onFileChange={handleLogoFileChange}
                             onRemove={(placementValueId) => {
+                              pendingLogos.current.delete(placementValueId);
                               setLogoAttachments((current) => {
                                 const next = { ...current };
                                 delete next[placementValueId];

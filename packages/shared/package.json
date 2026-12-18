@@ -26,6 +26,10 @@
       "types": "./dist/pants-knee-patch-rules.d.ts",
       "default": "./dist/pants-knee-patch-rules.js"
     },
+    "./logo-preview": {
+      "types": "./dist/logo-preview.d.ts",
+      "default": "./dist/logo-preview.js"
+    },
     "./configurator-id-rules": {
       "types": "./dist/configurator-id-rules.d.ts",
       "default": "./dist/configurator-id-rules.js"

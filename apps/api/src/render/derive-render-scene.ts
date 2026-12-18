@@ -1,3 +1,4 @@
+import { buildLogoMarker, logosByPlacement, type LogoMarker } from "@repo/shared/logo-preview";
 import type { ConfiguratorSession } from "@repo/shared/schemas/configurator";
 import type { VisualPlacement } from "@repo/shared/schemas/visual-catalog";
 import {
@@ -83,10 +84,7 @@ export type AutomationRenderScene = {
   auxiliaryPocketAssetPath?: string;
   chestPocketType?: string;
   chestPocketAssetPath?: string;
-  logoMarker?: {
-    placement: string;
-    sourceValueIds?: number[];
-  };
+  logoMarker?: LogoMarker;
   trimSections: Array<{
     valueId: number;
     sourceValueId?: number;
@@ -1403,16 +1401,7 @@ function deriveSingleAutomationRenderScene(
     ...(chestPocketAssetPath ? { chestPocketAssetPath } : {}),
     ...(activeLogoOptions.length > 0
       ? {
-          logoMarker: {
-            placement: activeLogoOptions.map((option) => option.name).join(", "),
-            ...(() => {
-              const sourceValueIds = activeLogoOptions.flatMap((option) =>
-                option.sourceValueId === undefined ? [] : [option.sourceValueId],
-              );
-
-              return sourceValueIds.length > 0 ? { sourceValueIds } : {};
-            })(),
-          },
+          logoMarker: buildLogoMarker(activeLogoOptions, logosByPlacement(session.existingLogoAttachments)),
         }
       : {}),
     trimSections,

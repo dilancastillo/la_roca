@@ -5346,6 +5346,21 @@ describe("deriveConfiguratorUi", () => {
     });
   });
 
+  it("muestra el archivo en la blusa del conjunto y lo quita sin tocar el pantalón", () => {
+    const uniform = { ...session, productTemplateId: 7, graphicManifestKey: "uniforme", productName: "Uniforme" };
+    const selected = { ...session.selectedValueIds, "102": [6101], "120": [7001] };
+    const withFile = deriveConfiguratorUi(uniform, selected, {
+      7001: { dataBase64: "QUJD", mimeType: "image/jpeg", filename: "pecho.jpg" },
+    }).previewScene.uniformParts;
+    expect(withFile?.blouse.logoMarker?.spots).toEqual([
+      { x: 570, y: 455, imageSrc: "data:image/jpeg;base64,QUJD" },
+    ]);
+    expect(withFile?.pants.logoMarker?.spots).toBeUndefined();
+    const removed = deriveConfiguratorUi(uniform, selected, {}).previewScene.uniformParts;
+    expect(removed?.blouse.logoMarker).toEqual({ placement: "Bolsillo de pecho izquierdo" });
+    expect(deriveConfiguratorUi(uniform, { ...selected, "120": [7002] }).previewScene.uniformParts?.blouse.logoMarker).toBeUndefined();
+  });
+
   it("no muestra punto de logo cuando la seleccion es Sin logo", () => {
     const ui = deriveConfiguratorUi(session, {
       ...session.selectedValueIds,
