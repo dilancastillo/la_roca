@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildConfiguratorStateDescription } from "./configurator-state-metadata.js";
 import {
   getConfiguratorSession,
-  normalizeGraphicManifestKey,
+  visualProfile,
+  sessionVisualScope,
   applyFirstOptionDefaults,
   resolvePinnedVisualDefinitionIds,
   resolveOdooOptionImageSrc,
@@ -12,9 +13,14 @@ import {
 
 it("reconoce Medicina Uniboyacá solo en su plantilla", () => {
   const name = "Uniforme Uniboyacá de Medicina Prácticas";
-  expect(normalizeGraphicManifestKey(name, 8)).toBe("uniforme");
-  expect(normalizeGraphicManifestKey(name, 9)).not.toBe("uniforme");
-  expect(normalizeGraphicManifestKey("Bata", 8)).toBe("bata");
+  expect(visualProfile(name, 8)).toEqual({manifest: "uniforme", catalogId: 7});
+  expect(visualProfile(name, 9).catalogId).toBe(9);
+  expect(visualProfile("Bata", 8)).toEqual({manifest: "bata", catalogId: 8});
+  const original = [5, 7];
+  expect(sessionVisualScope(original, 7, 8)).toEqual([5, 7, 8]);
+  expect(original).toEqual([5, 7]);
+  expect(sessionVisualScope([5], 7, 8)).toEqual([5]);
+  expect(sessionVisualScope([5, 7], 7, 7)).toEqual([5, 7]);
 });
 
 describe("resolvePinnedVisualDefinitionIds", () => {

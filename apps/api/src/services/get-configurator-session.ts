@@ -361,7 +361,7 @@ function toMany2oneName(value: Many2one): string | undefined {
   return value[1];
 }
 
-export function normalizeGraphicManifestKey(productName: string, productTemplateId: number): string {
+export function visualProfile(productName: string, productTemplateId: number) {
   const key = productName
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
@@ -370,9 +370,15 @@ export function normalizeGraphicManifestKey(productName: string, productTemplate
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
   if (productTemplateId === 8 && /^uniforme-uniboyaca-de-medicina(-practicas)?$/.test(key)) {
-    return "uniforme";
+    // Medicina comparte la ilustración de Uniforme. Sus opciones de venta siguen en la plantilla 8.
+    return { manifest: "uniforme", catalogId: 7 };
   }
-  return key;
+  return { manifest: key, catalogId: productTemplateId };
+}
+
+export function sessionVisualScope(ids: number[], catalogId: number, productId: number) {
+  if (catalogId === productId || ids.includes(productId) || !ids.includes(catalogId)) return ids;
+  return [...ids, productId];
 }
 
 function normalizeComparableText(value: string) {
@@ -1129,9 +1135,10 @@ export async function getConfiguratorSession(
     (pinnedVisualDefinitionIds?.length ?? 0) > 0 ||
     (releaseDefinitionIds?.length ?? 0) > 0;
   const visualCatalogWarnings: string[] = [];
+  const profile = visualProfile(productName, productTemplateId);
   const visualDefinitions = await loadActiveVisualDefinitions(
     env,
-    productTemplateId,
+    profile.catalogId,
     pinnedVisualDefinitionIds,
     releaseDefinitionIds,
   ).catch((error) => {
@@ -1158,7 +1165,7 @@ export async function getConfiguratorSession(
     productId: product.id,
     productTemplateId,
     productName,
-    graphicManifestKey: normalizeGraphicManifestKey(productName, productTemplateId),
+    graphicManifestKey: profile.manifest,
     attributes: sortedAttributes,
     selectedValueIds: selectedValueIdsWithDefaults,
     customValuesByValueId,
@@ -1167,6 +1174,9 @@ export async function getConfiguratorSession(
       ...definition,
       binding: {
         ...definition.binding,
+        productTemplateIds: sessionVisualScope(
+          definition.binding.productTemplateIds, profile.catalogId, productTemplateId,
+        ),
         valueId: definition.binding.sourceValueId === undefined
           ? toLivePtavId(identityProfile, definition.binding.valueId)
           : definition.binding.valueId,
