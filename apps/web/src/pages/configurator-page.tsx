@@ -56,6 +56,22 @@ function normalizeText(value: string) {
     .toLowerCase();
 }
 
+const medicineFields = [
+  [CONFIGURATOR_ATTRIBUTE_IDS.gender, "genero"],
+  [CONFIGURATOR_ATTRIBUTE_IDS.blouseSize, "talla de blusa"],
+  [CONFIGURATOR_ATTRIBUTE_IDS.pantsSize, "talla pantalon"],
+  [CONFIGURATOR_ATTRIBUTE_IDS.darts, "pinzas"],
+  [CONFIGURATOR_ATTRIBUTE_IDS.additionalEmbroidery, "bordados adicionales"],
+] as const;
+
+export function medicinePanelGroups(groups: UiAttributeGroup[]) {
+  return medicineFields.flatMap(([id, label]) => {
+    const group = groups.find(item => item.attributeId === id) ??
+      groups.find(item => normalizeText(item.label).replace(/[\u00bf?]/g, "") === label);
+    return group ? [group] : [];
+  });
+}
+
 function haveSameSelections(
   left: Record<string, number[]>,
   right: Record<string, number[]>,
@@ -494,8 +510,12 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
       return null;
     }
 
-    return deriveConfiguratorUi(sessionQuery.data, state.selectedValueIds, logoAttachments);
-  }, [sessionQuery.data, state.selectedValueIds, logoAttachments]);
+    const model = deriveConfiguratorUi(sessionQuery.data, state.selectedValueIds, logoAttachments);
+    if (catalogPreview || sessionQuery.data.productTemplateId !== 8) return model;
+
+    // Limit only the sales panel. Rendering and saving use the full selection.
+    return { ...model, groups: medicinePanelGroups(model.groups) };
+  }, [catalogPreview, sessionQuery.data, state.selectedValueIds, logoAttachments]);
 
   const baselineUiModel = useMemo(() => {
     if (!catalogPreview || !baselineSessionQuery.data) {
@@ -749,7 +769,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
   const completedGroups = ui.groups.filter(
     (group) => isGroupComplete(group, state.selectedValueIds),
   ).length;
-  const hasLogoUploadStep = Boolean(ui.logoSelection);
+  const hasLogoUploadStep = ui.groups.some(group => group.attributeId === ui.logoSelection?.attributeId);
   const totalSteps = ui.groups.length + (hasLogoUploadStep ? 1 : 0);
   const completedSteps =
     completedGroups +
