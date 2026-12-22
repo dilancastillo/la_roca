@@ -589,6 +589,14 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
 
     return computeDisabledValueIds(sessionQuery.data, state.selectedValueIds);
   }, [sessionQuery.data, state.selectedValueIds]);
+  const visibleGroups = useMemo(() => (uiModel?.groups ?? []).filter((group) => {
+    // A single checkbox still allows opting out. Text inputs remain editable.
+    if ((group.selectionMode === "multiple" && group.attributeId !== uiModel?.logoSelection?.attributeId) || group.options.some(o => o.allowsCustomValue)) return true;
+    const available = group.options.filter(o => !disabledValueIds.has(o.id));
+    const selected = state.selectedValueIds[String(group.attributeId)] ?? [];
+    return available.length !== 1 || selected.length !== 1 ||
+      selected[0] !== available[0]?.id || !isGroupComplete(group, state.selectedValueIds);
+  }), [uiModel, disabledValueIds, state.selectedValueIds]);
 
   // Los textos ya diligenciados son información útil al reabrir un diseño:
   // se muestran desplegados sin convertir los campos vacíos en espacio muerto.
@@ -606,19 +614,19 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
   );
 
   useEffect(() => {
-    if (!uiModel || uiModel.groups.length === 0) {
+    if (!uiModel || visibleGroups.length === 0) {
       return;
     }
 
     const firstIncompleteGroup =
-      uiModel.groups.find(
+      visibleGroups.find(
         (group) => !isGroupComplete(group, state.selectedValueIds),
-      ) ?? uiModel.groups[0];
+      ) ?? visibleGroups[0];
 
-    const expandedStillExists = uiModel.groups.some(
+    const expandedStillExists = visibleGroups.some(
       (group) => group.attributeId === expandedAttributeId,
     );
-    const lastEditedStillExists = uiModel.groups.some(
+    const lastEditedStillExists = visibleGroups.some(
       (group) => group.attributeId === lastEditedAttributeId,
     );
 
@@ -640,7 +648,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
     lastEditedAttributeId,
     state.customValuesByValueId,
     state.selectedValueIds,
-    uiModel,
+    visibleGroups,
   ]);
 
   useEffect(
@@ -746,46 +754,42 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
   const isReadOnly = catalogPreview
     ? false
     : !session.status.canEdit || session.status.isLocked;
-  const completedGroups = ui.groups.filter(
+  const completedGroups = visibleGroups.filter(
     (group) => isGroupComplete(group, state.selectedValueIds),
   ).length;
   const hasLogoUploadStep = Boolean(ui.logoSelection);
-  const totalSteps = ui.groups.length + (hasLogoUploadStep ? 1 : 0);
+  const totalSteps = visibleGroups.length + (hasLogoUploadStep ? 1 : 0);
   const completedSteps =
     completedGroups +
     (hasLogoUploadStep ? 1 : 0);
   const firstIncompleteGroup =
-    ui.groups.find(
+    visibleGroups.find(
       (group) => !isGroupComplete(group, state.selectedValueIds),
     ) ?? null;
   const activeAttributeId =
     expandedAttributeId ??
     lastEditedAttributeId ??
     firstIncompleteGroup?.attributeId ??
-    ui.groups[0]?.attributeId ??
+    visibleGroups[0]?.attributeId ??
     null;
   const activeGroupIndex =
     activeAttributeId === null
       ? -1
-      : ui.groups.findIndex((group) => group.attributeId === activeAttributeId);
-  const activeGroup = activeGroupIndex >= 0 ? ui.groups[activeGroupIndex] : null;
-  const logoAttributeIndex = ui.logoSelection
-    ? ui.groups.findIndex(
-        (group) => group.attributeId === ui.logoSelection?.attributeId,
-      )
-    : -1;
-  const activeStepIndex = isLogoUploadActive
-    ? logoAttributeIndex + 1
-    : activeGroupIndex +
-      (hasLogoUploadStep &&
-      logoAttributeIndex >= 0 &&
-      activeGroupIndex > logoAttributeIndex
-        ? 1
-        : 0);
-  const activeStepLabel = isLogoUploadActive
+      : visibleGroups.findIndex((group) => group.attributeId === activeAttributeId);
+  const activeGroup = activeGroupIndex >= 0 ? visibleGroups[activeGroupIndex] : null;
+  const logoAttributeIndex = ui.groups.findIndex(
+    group => group.attributeId === ui.logoSelection?.attributeId,
+  );
+  const uploadIndex = ui.groups.slice(0, logoAttributeIndex + 1)
+    .filter(group => visibleGroups.includes(group)).length;
+  const showUploadStep = hasLogoUploadStep && (isLogoUploadActive || !activeGroup);
+  const activeStepIndex = showUploadStep
+    ? uploadIndex
+    : activeGroupIndex + (hasLogoUploadStep && activeGroupIndex >= uploadIndex ? 1 : 0);
+  const activeStepLabel = showUploadStep
     ? "Imagen de logo"
     : activeGroup?.label;
-  const activeStepSelection = isLogoUploadActive
+  const activeStepSelection = showUploadStep
     ? ui.logoSelection
       ? `${Object.keys(logoAttachments).length}/3 imágenes cargadas`
       : "Pendiente de cargar"
@@ -793,7 +797,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
       ? getSelectionLabel(activeGroup.attributeId)
       : "";
   const completionPercent =
-    totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0;
+    totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 100;
   const hasNotices = session.warnings.length > 0 || isReadOnly;
   const noticeHeadline = isReadOnly
     ? "Modo lectura activo"
@@ -1441,8 +1445,10 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
           <div className="configurator-shell">
             <form className="configurator-form" onSubmit={handleSave}>
               <div className="configurator-form__scroll">
-                {ui.groups.map((group, index) => {
-                  const previousGroup = ui.groups[index - 1];
+                {ui.groups.map((group) => {
+                  const index = visibleGroups.indexOf(group);
+                  if (index < 0 && group.attributeId !== ui.logoSelection?.attributeId) return null;
+                  const previousGroup = visibleGroups[index - 1];
                   const showCategory =
                     group.category &&
                     group.category !== previousGroup?.category;
@@ -1459,12 +1465,12 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
                         }
                       }}
                     >
-                      {showCategory ? (
+                      {index >= 0 && showCategory ? (
                         <div className="attribute-category-label">
                           {group.category}
                         </div>
                       ) : null}
-                      <AttributeSection
+                      {index >= 0 && <AttributeSection
                         group={group}
                         selectedValueIds={state.selectedValueIds[String(group.attributeId)] ?? []}
                         disabledValueIds={disabledValueIds}
@@ -1493,7 +1499,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
                           handleCustomValueChange(valueId, value);
                         }}
                         invalidCustomValueIds={invalidCustomValueIds}
-                      />
+                      />}
 
                       {ui.logoSelection?.attributeId === group.attributeId ? (
                         <div ref={logoUploadSectionRef}>
@@ -1537,7 +1543,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
                 <div className="save-panel__status-row">
                   <div className="save-panel__summary">
                     <strong>
-                      {completedSteps}/{totalSteps} listos
+                      {totalSteps ? <>{completedSteps}/{totalSteps} listos</> : "Opciones fijas"}
                     </strong>
                     <span>{completionPercent}% completo</span>
                   </div>
