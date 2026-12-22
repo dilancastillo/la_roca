@@ -74,6 +74,25 @@ const session: ConfiguratorSession = {
   warnings: [],
 };
 
+it.each([[], [638], [2130], [638, 2130]])("oculta el trazo heredado del rectangular con selección %#", async (...ids: number[]) => {
+  const definition = {
+    ...makeDefinition("RECTANGULAR", "component", []),
+    slot: "lower_pocket" as const,
+    runtimeSvg: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="60">' +
+      '<rect width="100" height="60" fill="white"/><path d="M0 10H100" stroke="black" stroke-width="4"/>' +
+      '<path d="M0 25H45" stroke="gray" style="stroke:__VC_TRIM_STROKE_638__;stroke-width:4"/>' +
+      '<path d="M55 25H100" stroke="gray" style="stroke:__VC_TRIM_STROKE_2130__;stroke-width:4"/></svg>',
+  };
+  const url = materializeVisualDefinitionSvg(definition, "#ffffff", ids.map(id => ({
+    valueId: id, sourceValueId: id, colorHex: "#760020", key: "lower_pockets", label: "Bolsillos inferiores",
+  })));
+  const pixels = await sharp(Buffer.from(decodeURIComponent(url.split(",")[1] ?? ""))).removeAlpha().raw().toBuffer();
+  const rgb = (x: number, y: number) => pixels.subarray((100*y+x)*3, (100*y+x)*3+3).toString("hex");
+  expect(rgb(20, 10)).toBe("000000");
+  expect(rgb(20, 25)).toBe(ids.includes(638) ? "760020" : "ffffff");
+  expect(rgb(80, 25)).toBe(ids.includes(2130) ? "760020" : "ffffff");
+});
+
 it("conserva tela del bolsillo y vivo blanco como colores independientes", () => {
   const definition = {
     ...makeDefinition("pocket-white-background", "component", []),

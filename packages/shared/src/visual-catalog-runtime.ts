@@ -44,7 +44,7 @@ export type MaterializedVisualDefinition = {
 export type VisualDefinitionRenderInput = Pick<ActiveVisualDefinition,
   "displayName" | "slot" | "runtimeSvg" | "activationConditions" | "selectedElementIds" | "elementPaints"
 > & {
-  binding: Pick<ActiveVisualDefinition["binding"], "valueId" | "sourceValueId">;
+  binding: Pick<ActiveVisualDefinition["binding"], "valueId" | "sourceValueId"> & { valueName?: string | undefined };
 };
 
 const DEFAULT_VISUAL_PLACEMENT: VisualPlacement = {
@@ -958,6 +958,17 @@ export function materializeVisualDefinitionSvg(
   // El blanco literal de los bolsillos históricos es el fondo de la tela.
   // Resolverlo antes de los tokens conserva los vivos blancos seleccionados.
   if (definition.slot === "lower_pocket") {
+    // En RECTANGULAR los vivos bajos son independientes del contorno.
+    // Quitar solo el color deja visible el trazo heredado del SVG original.
+    if (normalize(definition.displayName) === "rectangular" ||
+        normalize(definition.binding.valueName ?? "") === "rectangular") {
+      runtimeSvg = runtimeSvg.replace(
+        /<(?:path|line|polyline|polygon|rect)\b[^>]*\b(?:fill|stroke)\s*(?::\s*|=\s*["'])__VC_TRIM_(?:FILL|STROKE)_(638|2130)__[^>]*>/gi,
+        (markup, id: string) => getTrimColor(trimSections, Number(id))
+          ? markup
+          : appendInlineSvgStyle(markup, "display:none!important;"),
+      );
+    }
     runtimeSvg = runtimeSvg
       .replace(/(\bfill\s*:\s*)(?:#ffffff|#fff|white)(?=\s*[;!}])/gi, `$1${baseColorHex}`)
       .replace(/(\bfill\s*=\s*["'])(?:#ffffff|#fff|white)(["'])/gi, `$1${baseColorHex}$2`);
