@@ -1,8 +1,10 @@
+import type { Outerwear } from "../outerwear";
 import { useEffect, useRef, useState } from "react";
 import type { PreviewScene } from "../../configurator/lib/derive-configurator-ui";
 import { composeDesign } from "../canvas-renderer";
 
 type Props = {
+  outerwear?: Outerwear;
   scene: PreviewScene;
   renderKey: string;
   readOnly: boolean;
@@ -33,9 +35,12 @@ function copyRenderedCanvas(
 
 export function DesignPreviewCanvas({
   scene,
+  outerwear,
   renderKey,
   onBlobReady,
 }: Props) {
+  const [side, setSide] = useState<"Frente" | "Espalda">("Frente");
+  const garment = outerwear?.model;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [uniformViewMode, setUniformViewMode] = useState<
     "set" | "blouse" | "pants"
@@ -111,34 +116,39 @@ export function DesignPreviewCanvas({
 
   return (
     <section className="preview-card" aria-label="Preview de diseno">
-      <div className="preview-card__status-strip" aria-live="polite">
+      <div className={"preview-card__status-strip" + (outerwear && hasUniformParts ? " extended-views" : "")} aria-live="polite">
         <p className="eyebrow">Preview</p>
         {hasUniformParts ? (
           <div className="preview-card__view-toggle" aria-label="Vista del uniforme">
             <button
               type="button"
-              className={uniformViewMode === "set" ? "is-active" : ""}
-              onClick={() => setUniformViewMode("set")}
+              className={!garment && uniformViewMode === "set" ? "is-active" : ""}
+              onClick={() => { outerwear?.select(null); setUniformViewMode("set"); }}
             >
               Conjunto
             </button>
             <button
               type="button"
-              className={uniformViewMode === "blouse" ? "is-active" : ""}
-              onClick={() => setUniformViewMode("blouse")}
+              className={!garment && uniformViewMode === "blouse" ? "is-active" : ""}
+              onClick={() => { outerwear?.select(null); setUniformViewMode("blouse"); }}
             >
               Blusa
             </button>
             <button
               type="button"
-              className={uniformViewMode === "pants" ? "is-active" : ""}
-              onClick={() => setUniformViewMode("pants")}
+              className={!garment && uniformViewMode === "pants" ? "is-active" : ""}
+              onClick={() => { outerwear?.select(null); setUniformViewMode("pants"); }}
             >
-              Pantalon
+              Pantalón
             </button>
+            {outerwear && (["Bata", "Chaqueta"] as const).map(family =>
+              <button key={family} type="button" aria-pressed={outerwear.family === family}
+                className={outerwear.family === family ? "is-active" : ""}
+                onClick={() => outerwear.select(family)}>{family}</button>
+            )}
           </div>
         ) : null}
-        <span
+        {garment ? <span className="eyebrow">Vista previa</span> : <span
           className={[
             "status-pill",
             status === "ready" ? "status-pill--success" : "",
@@ -152,11 +162,20 @@ export function DesignPreviewCanvas({
           {status === "rendering" ? "Renderizando" : null}
           {status === "ready" ? "Listo" : null}
           {status === "error" ? "Error" : null}
-        </span>
+        </span>}
       </div>
 
       <div className="preview-card__canvas-wrap">
+        {garment && <div className="garment-view">
+          <img src={garment[side]} alt={garment.name + " · " + side} />
+          <div className="preview-card__view-toggle">
+            {(["Frente", "Espalda"] as const).map(value =>
+              <button type="button" key={value} aria-pressed={side === value}
+                className={side === value ? "is-active" : ""} onClick={() => setSide(value)}>{value}</button>)}
+          </div>
+        </div>}
         <canvas
+          style={garment ? { display: "none" } : undefined}
           ref={canvasRef}
           width={900}
           height={1200}
@@ -164,7 +183,7 @@ export function DesignPreviewCanvas({
         />
       </div>
 
-      {errorMessage ? (
+      {!garment && errorMessage ? (
         <p className="error-banner" role="alert">
           {errorMessage}
         </p>

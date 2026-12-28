@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+  <path id="silueta_frontal" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M422 187L315 226 M303 462Q307 788 291 1138Q540 1166 789 1138Q773 788 777 462 M765 226L658 187"/>
+  <path id="manga_recta_derecha" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M315 226C275 237 244 262 224 311L99 825 196 849 303 462Q274 331 315 226M102 813L199.3 837"/>
+  <path id="manga_recta_izquierda" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M765 226C805 237 836 262 856 311L981 825 884 849 777 462Q806 331 765 226M978 813L880.7 837"/>
+  <path id="cuello_superior" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M422 187L450 154Q540 141 630 154L658 187L669 265L610 254Q626 222 630 183Q540 172 450 183Q454 222 470 254L411 265Z"/>
+  <path id="solapa_derecha" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M411 265L397 289Q474 351 540 428Q491 353 470 254"/>
+  <path id="solapa_izquierda" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M669 265L683 289Q606 351 540 428Q589 353 610 254"/>
+  <path id="cierre_frontal" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M540 428Q522 439 522 452V1152"/>
+  <path id="botones" fill="none" stroke="#000" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" d="M528 478a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z M528 615a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z M528 752a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z M528 889a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z"/>
+  <path id="bolsillo_pecho_izquierdo" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M612 390H749V539L735 553H620Q612 553 612 545Z M612 417H749"/>
+  <path id="bolsillo_inferior_derecho" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M326 771H477V948Q477 957 468 957H335Q326 957 326 948Z M326 800H477"/>
+  <path id="bolsillo_inferior_izquierdo" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M754 771H603V948Q603 957 612 957H745Q754 957 754 948Z M754 800H603"/>
+</svg>

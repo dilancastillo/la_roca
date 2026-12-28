@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+  <path id="silueta_posterior" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M422 187L315 226 M303 462Q307 788 291 1138Q540 1166 789 1138Q773 788 777 462 M765 226L658 187"/>
+  <path id="manga_recta_izquierda" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M315 226C275 237 244 262 224 311L99 825 196 849 303 462Q274 331 315 226M102 813L199.3 837"/>
+  <path id="manga_recta_derecha" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M765 226C805 237 836 262 856 311L981 825 884 849 777 462Q806 331 765 226M978 813L880.7 837"/>
+  <path id="cuello_posterior" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M422 187H658"/>
+  <path id="costura_central_espalda" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M540 187V696 M540 732V1152"/>
+  <path id="cinturilla_posterior" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M303 696H777 M303 732H777 M422 714a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z M644 714a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z"/>
+</svg>

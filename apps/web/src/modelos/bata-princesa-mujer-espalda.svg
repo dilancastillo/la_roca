@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+  <title>Bata Princesa - Mujer - espalda</title>
+  <path id="silueta_posterior" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M422 187L315 226 M303 462C316 543 349 628 347 680C345 744 303 824 297 908L284 1138Q540 1166 796 1138L783 908C777 824 735 744 733 680C731 628 764 543 777 462 M765 226L658 187"/>
+  <path id="manga_recta_izquierda" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M315 226C275 237 244 262 224 311L99 825 196 849 303 462Q274 331 315 226M102 813L199.3 837"/>
+  <path id="manga_recta_derecha" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M765 226C805 237 836 262 856 311L981 825 884 849 777 462Q806 331 765 226M978 813L880.7 837"/>
+  <path id="cuello_posterior" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M422 187H658"/>
+  <path id="costura_central_espalda" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M540 187V696 M540 732V1152"/>
+  <path id="costuras_laterales_espalda" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M381 202C382 390 413 562 416 696 M416 725Q415 909 390 1147 M699 202C698 390 667 562 664 696 M664 732Q665 909 690 1147"/>
+  <path id="cinturilla_trenzada" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M416 696Q425 696 432 702q15 -12 31 0q15 -12 31 0q15 -12 31 0q15 -12 31 0q15 -12 31 0q15 -12 31 0q15 -12 31 0Q657 696 664 696V732H660Q653 732 648 730Q640 728 633 725q-15 14 -31 0q-15 14 -31 0q-15 14 -31 0q-15 14 -31 0q-15 14 -31 0q-15 14 -31 0Q431 737 416 725ZM432 702q9 5 23 17.5M463 702q9 5 23 17.5M494 702q9 5 23 17.5M525 702q9 5 23 17.5M556 702q9 5 23 17.5M587 702q9 5 23 17.5M618 702q9 5 23 17.5M416 725q9 -5 23 -17.5M447 725q9 -5 23 -17.5M478 725q9 -5 23 -17.5M509 725q9 -5 23 -17.5M540 725q9 -5 23 -17.5M571 725q9 -5 23 -17.5M602 725q9 -5 23 -17.5M633 725q9 -5 23 -17.5M416 714L423 720M649 702L664 713"/>
+</svg>

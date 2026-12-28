@@ -1,3 +1,4 @@
+import { ModelPanel, useOuterwear } from "../features/preview/outerwear";
 import { useQueryClient } from "@tanstack/react-query";
 import { logoImageSrc, logosByPlacement } from "@repo/shared/logo-preview";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
@@ -418,6 +419,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
   const queryClient = useQueryClient();
   const authQuery = useAuthSession();
   const lineId = Number(saleOrderLineId);
+  const outerwear = useOuterwear(lineId);
   const scenarioId = new URLSearchParams(location.search).get("scenario") ?? undefined;
 
   const [state, dispatch] = useReducer(configuratorReducer, {
@@ -1458,7 +1460,8 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
           className="configurator-panel"
           aria-label="Panel de configuracion"
         >
-          <div className="configurator-shell">
+          {!catalogPreview && outerwear.family && <ModelPanel key={outerwear.family} view={outerwear} />}
+          <div className="configurator-shell" style={outerwear.family && !catalogPreview ? { display: "none" } : undefined}>
             <form className="configurator-form" onSubmit={handleSave}>
               <div className="configurator-form__scroll">
                 {ui.groups.map((group, index) => {
@@ -1664,6 +1667,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
               scene={ui.previewScene}
               renderKey={previewSceneKey}
               readOnly={isReadOnly}
+              {...(!catalogPreview && { outerwear })}
               onBlobReady={handleBlobReady}
             />
           )}

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+  <title>Bata Pinzas - Mujer - frente</title>
+  <path id="silueta_frontal" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M422 187L315 226 M303 462C316 543 349 628 347 680C345 744 303 824 297 908L284 1138Q540 1166 796 1138L783 908C777 824 735 744 733 680C731 628 764 543 777 462 M765 226L658 187"/>
+  <path id="manga_perfilada_derecha" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M315 226C275 237 244 262 224 311C203 363 181 432 165 503C151 572 139 654 117 749L123 752L106 817Q104 823 110 825L190 846Q196 848 198 842L220 778L226 779C248 705 256 644 272 580Q289 518 303 462Q274 331 315 226M123 752L220 778"/>
+  <path id="resorte_manga_derecha" fill="none" stroke="#000" stroke-width="2" d="M134 755L115 827M145 758L125 829M155 761L135 832M166 764L145 835M177 766L156 837M188 769L166 840M198 772L176 843M209 775L186 845"/>
+  <path id="manga_perfilada_izquierda" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M765 226C805 237 836 262 856 311C877 363 899 432 915 503C929 572 941 654 963 749L957 752L974 817Q976 823 970 825L890 846Q884 848 882 842L860 778L854 779C832 705 824 644 808 580Q791 518 777 462Q806 331 765 226M957 752L860 778"/>
+  <path id="resorte_manga_izquierda" fill="none" stroke="#000" stroke-width="2" d="M946 755L965 827M935 758L955 829M925 761L945 832M914 764L935 835M903 766L924 837M892 769L914 840M882 772L904 843M871 775L894 845"/>
+  <path id="cuello_superior" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M422 187L450 154Q540 141 630 154L658 187L669 265L610 254Q626 222 630 183Q540 172 450 183Q454 222 470 254L411 265Z"/>
+  <path id="solapa_derecha" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M411 265L397 289Q474 351 540 428Q491 353 470 254"/>
+  <path id="solapa_izquierda" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M669 265L683 289Q606 351 540 428Q589 353 610 254"/>
+  <path id="cierre_frontal" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M540 428Q558 439 558 452V1152"/>
+  <path id="botones" fill="none" stroke="#000" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" d="M532 478a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z M532 615a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z M532 752a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z M532 889a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z"/>
+  <path id="bolsillo_pecho_izquierdo" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M612 390H749V539L735 553H620Q612 553 612 545Z M612 417H749"/>
+  <path id="bolsillo_inferior_derecho" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M345 771H477V948Q477 957 468 957H354Q345 957 345 948Z M345 800H477"/>
+  <path id="bolsillo_inferior_izquierdo" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M735 771H603V948Q603 957 612 957H726Q735 957 735 948Z M735 800H603"/>
+</svg>
