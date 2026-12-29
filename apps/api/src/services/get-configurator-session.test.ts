@@ -11,6 +11,18 @@ import {
   toOdooImageDataUri,
 } from "./get-configurator-session.js";
 
+it.each([
+  [1351, "Medicina Básicas"], [1352, "Enfermería Básicas"],
+  [1353, "Enfermería Prácticas"], [1354, "Enfermería Salas de Cirugía"],
+  [1355, "Fisioterapia Básicas"], [1356, "Fisioterapia Prácticas"],
+  [1357, "Bacteriología Prácticas"],
+] as const)("comparte el catálogo solo con la plantilla correspondiente %i", (id, program) => {
+  const name = "Uniforme Uniboyacá de " + program;
+  expect(visualProfile(name, id)).toEqual({manifest: "uniforme", catalogId: 7});
+  expect(visualProfile(name, 1329).catalogId).toBe(1329);
+  expect(visualProfile("Chaqueta", id).catalogId).toBe(id);
+});
+
 it("reconoce Medicina Uniboyacá solo en su plantilla", () => {
   const name = "Uniforme Uniboyacá de Medicina Prácticas";
   expect(visualProfile(name, 8)).toEqual({manifest: "uniforme", catalogId: 7});

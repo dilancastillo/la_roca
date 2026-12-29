@@ -361,6 +361,16 @@ function toMany2oneName(value: Many2one): string | undefined {
   return value[1];
 }
 
+const institutionalUniforms = new Map<number, string>([
+  [1351, "medicina-basicas"],
+  [1352, "enfermeria-basicas"],
+  [1353, "enfermeria-practicas"],
+  [1354, "enfermeria-salas-de-cirugia"],
+  [1355, "fisioterapia-basicas"],
+  [1356, "fisioterapia-practicas"],
+  [1357, "bacteriologia-practicas"],
+]);
+
 export function visualProfile(productName: string, productTemplateId: number) {
   const key = productName
     .normalize("NFD")
@@ -369,8 +379,10 @@ export function visualProfile(productName: string, productTemplateId: number) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  if (productTemplateId === 8 && /^uniforme-uniboyaca-de-medicina(-practicas)?$/.test(key)) {
-    // Medicina comparte la ilustración de Uniforme. Sus opciones de venta siguen en la plantilla 8.
+  const program = institutionalUniforms.get(productTemplateId);
+  if ((productTemplateId === 8 && /^uniforme-uniboyaca-de-medicina(-practicas)?$/.test(key)) ||
+      (program && key === `uniforme-uniboyaca-de-${program}`)) {
+    // Compartir la ilustración sin sustituir los atributos de la plantilla de venta.
     return { manifest: "uniforme", catalogId: 7 };
   }
   return { manifest: key, catalogId: productTemplateId };
