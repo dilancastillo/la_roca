@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 const drawings = import.meta.glob<string>("../../modelos/*.svg", { eager: true, query: "?url", import: "default" });
 function model(key: string, name: string) {
   const file = (side: string) => {
