@@ -148,7 +148,7 @@ function normalize(value: string) {
     .toLowerCase();
 }
 
-const UNIFORME_PRODUCT_TEMPLATE_ID = 7;
+export const UNIFORME_PRODUCT_TEMPLATE_ID = 7;
 
 function isUniformeSession(session: ConfiguratorSession) {
   return (

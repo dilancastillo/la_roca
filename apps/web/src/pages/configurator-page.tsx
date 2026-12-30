@@ -20,6 +20,7 @@ import {
   computeDisabledValueIds,
   deriveConfiguratorUi,
   sanitizeSelectedValueIdsForHiddenTextAttributes,
+  UNIFORME_PRODUCT_TEMPLATE_ID,
   type UiAttributeGroup,
 } from "../features/configurator/lib/derive-configurator-ui";
 import {
@@ -66,10 +67,14 @@ const uniformFields = [
 ] as const;
 
 export function uniformPanelGroups(
-  session: Pick<ConfiguratorSession, "graphicManifestKey">,
+  session: Pick<ConfiguratorSession, "graphicManifestKey" | "productTemplateId">,
   groups: UiAttributeGroup[],
 ) {
-  if (normalizeText(session.graphicManifestKey) !== "uniforme") return groups;
+  // La plantilla genérica comparte la ilustración, pero requiere elegir el diseño al vender.
+  if (
+    session.productTemplateId === UNIFORME_PRODUCT_TEMPLATE_ID ||
+    normalizeText(session.graphicManifestKey) !== "uniforme"
+  ) return groups;
 
   return uniformFields.flatMap(([id, label]) => {
     const group = groups.find(item => item.attributeId === id) ??
@@ -520,8 +525,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
     const model = deriveConfiguratorUi(sessionQuery.data, state.selectedValueIds, logoAttachments);
     if (catalogPreview) return model;
 
-    // Uniforms expose the same fixed set of customer choices. Rendering and saving
-    // still use the full selection so existing product defaults remain intact.
+    // El filtro solo afecta al panel de ventas. La vista previa y el guardado usan la selección completa.
     return { ...model, groups: uniformPanelGroups(sessionQuery.data, model.groups) };
   }, [catalogPreview, sessionQuery.data, state.selectedValueIds, logoAttachments]);
 
