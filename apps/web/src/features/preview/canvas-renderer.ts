@@ -6421,10 +6421,36 @@ async function composeUniformDesign(
   }
 }
 
+export async function composeJacket(canvas: HTMLCanvasElement, scene: PreviewScene, side: "Frente" | "Espalda") {
+  if (!scene.jacket) throw new Error("Falta el modelo de chaqueta");
+  const artwork = scene.jacket[side];
+  const [outline, mask] = await Promise.all([loadImage(artwork.src), loadImage(artwork.mask)]);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas 2D no disponible");
+  const scale = Math.min(canvas.width / mask.naturalWidth, canvas.height / mask.naturalHeight) * 0.93;
+  const w = mask.naturalWidth * scale;
+  const h = mask.naturalHeight * scale;
+  const x = (canvas.width - w) / 2;
+  const y = (canvas.height - h) / 2;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.drawImage(mask, x, y, w, h);
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = scene.baseColorHex;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.restore();
+  ctx.drawImage(outline, x, y, w, h);
+  if (side === "Frente" && scene.logoMarker) await drawLogoMarker(ctx, scene.logoMarker);
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("No se pudo generar la chaqueta.")), "image/png");
+  });
+}
+
 export async function composeDesign(
   canvas: HTMLCanvasElement,
   scene: PreviewScene,
 ): Promise<Blob> {
+  if (scene.jacket) return composeJacket(canvas, scene, "Frente");
   if (scene.uniformParts) {
     return await composeUniformDesign(canvas, scene);
   }

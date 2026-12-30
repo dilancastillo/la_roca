@@ -1,3 +1,4 @@
+import { jacketForTemplate } from "../../preview/models";
 import { buildLogoMarker, logosByPlacement, type LogoMarker } from "@repo/shared/logo-preview";
 import type { ConfiguratorSession } from "@repo/shared/schemas/configurator";
 import type { VisualPlacement } from "@repo/shared/schemas/visual-catalog";
@@ -64,6 +65,7 @@ export type UiAttributeGroup = {
 };
 
 export type PreviewScene = {
+  jacket?: ReturnType<typeof jacketForTemplate>;
   productName: string;
   baseColorHex: string;
   uniformParts?: {
@@ -2621,6 +2623,11 @@ export function deriveConfiguratorUi(
   selectedValueIds: Record<string, number[]>,
   logoAttachments: Parameters<typeof buildLogoMarker>[1] = logosByPlacement(session.existingLogoAttachments),
 ): ConfiguratorUiModel {
+  const jacket = jacketForTemplate(session.productTemplateId);
+  if (jacket) {
+    const ui = deriveSingleConfiguratorUi(session, selectedValueIds, logoAttachments);
+    return { ...ui, previewScene: { ...ui.previewScene, jacket } };
+  }
   if (!isUniformeSession(session)) {
     return deriveSingleConfiguratorUi(session, selectedValueIds, logoAttachments);
   }

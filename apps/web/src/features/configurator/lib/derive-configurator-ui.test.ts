@@ -6837,3 +6837,26 @@ describe("lateralidad de vivos de cuello verificada en producción", () => {
     expect(section.label).toBe(name);
   });
 });
+
+describe("Chaquetas de venta", () => {
+  const assets = import.meta.glob<string>("../../../modelos/**/*.{svg,png}", {
+    eager: true, query: "?url", import: "default",
+  });
+  it.each([
+    [1336, "Medicina"], [1337, "Enfermeria-Basica"], [1338, "Enfermeria-Practicas"],
+    [1339, "Fisioterapia-Basica"], [1340, "Fisioterapia-Practicas"], [1341, "Invierno-Los-Angeles"],
+  ] as const)("selecciona ambas vistas de la plantilla %i", (productTemplateId, name) => {
+    const ui = deriveConfiguratorUi({
+      ...session, productTemplateId, productName: "Chaqueta " + name, graphicManifestKey: "chaqueta-" + name,
+    }, {});
+    expect(ui.previewScene.uniformParts).toBeUndefined();
+    for (const side of ["Frente", "Espalda"] as const) {
+      const file = productTemplateId + "-" + name + "-" + side;
+      expect(ui.previewScene.jacket![side].src).toBe(assets["../../../modelos/" + file + ".svg"]);
+      expect(ui.previewScene.jacket![side].mask).toBe(assets["../../../modelos/tela/" + file + ".png"]);
+    }
+  });
+  it("no cambia una prenda ajena a esas plantillas", () => {
+    expect(deriveConfiguratorUi(session, {}).previewScene.jacket).toBeUndefined();
+  });
+});

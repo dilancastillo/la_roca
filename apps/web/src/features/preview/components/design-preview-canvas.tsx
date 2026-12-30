@@ -1,7 +1,10 @@
 import type { Outerwear } from "../outerwear";
 import { useEffect, useRef, useState } from "react";
 import type { PreviewScene } from "../../configurator/lib/derive-configurator-ui";
-import { composeDesign } from "../canvas-renderer";
+import { composeDesign, composeJacket } from "../canvas-renderer";
+
+const showBlouseTab = false;
+const uniformOuterwearTabs = ["Bata"] as const;
 
 type Props = {
   outerwear?: Outerwear;
@@ -77,7 +80,9 @@ export function DesignPreviewCanvas({
             ? await composeDesign(renderCanvas, scene)
             : await composeDesign(createRenderCanvas(targetCanvas), scene);
 
-        if (visibleScene !== scene) {
+        if (scene.jacket && side === "Espalda") {
+          await composeJacket(renderCanvas, scene, side);
+        } else if (visibleScene !== scene) {
           await composeDesign(renderCanvas, visibleScene);
         }
 
@@ -112,13 +117,19 @@ export function DesignPreviewCanvas({
     return () => {
       cancelled = true;
     };
-  }, [scene, renderKey, onBlobReady, uniformViewMode]);
+  }, [scene, renderKey, onBlobReady, uniformViewMode, side]);
 
   return (
     <section className="preview-card" aria-label="Preview de diseno">
       <div className={"preview-card__status-strip" + (outerwear && hasUniformParts ? " extended-views" : "")} aria-live="polite">
         <p className="eyebrow">Preview</p>
-        {hasUniformParts ? (
+        {scene.jacket ? (
+          <div className="preview-card__view-toggle" aria-label="Vista de la chaqueta">
+            {(["Frente", "Espalda"] as const).map(value =>
+              <button type="button" key={value} aria-pressed={side === value}
+                className={side === value ? "is-active" : ""} onClick={() => setSide(value)}>{value}</button>)}
+          </div>
+        ) : hasUniformParts ? (
           <div className="preview-card__view-toggle" aria-label="Vista del uniforme">
             <button
               type="button"
@@ -127,13 +138,15 @@ export function DesignPreviewCanvas({
             >
               Conjunto
             </button>
-            <button
-              type="button"
-              className={!garment && uniformViewMode === "blouse" ? "is-active" : ""}
-              onClick={() => { outerwear?.select(null); setUniformViewMode("blouse"); }}
-            >
-              Blusa
-            </button>
+            {showBlouseTab && (
+              <button
+                type="button"
+                className={!garment && uniformViewMode === "blouse" ? "is-active" : ""}
+                onClick={() => { outerwear?.select(null); setUniformViewMode("blouse"); }}
+              >
+                Blusa
+              </button>
+            )}
             <button
               type="button"
               className={!garment && uniformViewMode === "pants" ? "is-active" : ""}
@@ -141,7 +154,7 @@ export function DesignPreviewCanvas({
             >
               Pantalón
             </button>
-            {outerwear && (["Bata", "Chaqueta"] as const).map(family =>
+            {outerwear && uniformOuterwearTabs.map(family =>
               <button key={family} type="button" aria-pressed={outerwear.family === family}
                 className={outerwear.family === family ? "is-active" : ""}
                 onClick={() => outerwear.select(family)}>{family}</button>
