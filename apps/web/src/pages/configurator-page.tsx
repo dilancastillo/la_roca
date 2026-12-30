@@ -57,7 +57,7 @@ function normalizeText(value: string) {
     .toLowerCase();
 }
 
-const medicineFields = [
+const uniformFields = [
   [CONFIGURATOR_ATTRIBUTE_IDS.gender, "genero"],
   [CONFIGURATOR_ATTRIBUTE_IDS.blouseSize, "talla de blusa"],
   [CONFIGURATOR_ATTRIBUTE_IDS.pantsSize, "talla pantalon"],
@@ -65,8 +65,13 @@ const medicineFields = [
   [CONFIGURATOR_ATTRIBUTE_IDS.additionalEmbroidery, "bordados adicionales"],
 ] as const;
 
-export function medicinePanelGroups(groups: UiAttributeGroup[]) {
-  return medicineFields.flatMap(([id, label]) => {
+export function uniformPanelGroups(
+  session: Pick<ConfiguratorSession, "graphicManifestKey">,
+  groups: UiAttributeGroup[],
+) {
+  if (normalizeText(session.graphicManifestKey) !== "uniforme") return groups;
+
+  return uniformFields.flatMap(([id, label]) => {
     const group = groups.find(item => item.attributeId === id) ??
       groups.find(item => normalizeText(item.label).replace(/[\u00bf?]/g, "") === label);
     return group ? [group] : [];
@@ -513,10 +518,11 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
     }
 
     const model = deriveConfiguratorUi(sessionQuery.data, state.selectedValueIds, logoAttachments);
-    if (catalogPreview || sessionQuery.data.productTemplateId !== 8) return model;
+    if (catalogPreview) return model;
 
-    // Limit only the sales panel. Rendering and saving use the full selection.
-    return { ...model, groups: medicinePanelGroups(model.groups) };
+    // Uniforms expose the same fixed set of customer choices. Rendering and saving
+    // still use the full selection so existing product defaults remain intact.
+    return { ...model, groups: uniformPanelGroups(sessionQuery.data, model.groups) };
   }, [catalogPreview, sessionQuery.data, state.selectedValueIds, logoAttachments]);
 
   const baselineUiModel = useMemo(() => {

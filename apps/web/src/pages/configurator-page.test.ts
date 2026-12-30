@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  medicinePanelGroups,
+  uniformPanelGroups,
   getTextGroupsWithContent,
   getMissingRequiredSelectionGroups,
 } from "./configurator-page";
@@ -179,12 +179,14 @@ describe("expansión condicional de campos de texto", () => {
   });
 });
 
-it("limita Medicina a cinco campos en orden sin reintroducir pinzas ocultas", () => {
+it("limita todos los uniformes a cinco campos en orden sin reintroducir pinzas ocultas", () => {
   const groups = [146, 819, 163, 141, 144, 142, 143, 798].map(attributeId => ({
     attributeId, label: String(attributeId), options: [],
     controlType: "chips" as const, selectionMode: "single" as const,
   }));
-  expect(medicinePanelGroups(groups).map(g => g.attributeId)).toEqual([142, 143, 163, 144, 819]);
-  expect(medicinePanelGroups(groups.filter(g => g.attributeId !== 144))).toHaveLength(4);
+  expect(uniformPanelGroups({ graphicManifestKey: "uniforme" }, groups).map(g => g.attributeId)).toEqual([142, 143, 163, 144, 819]);
+  expect(uniformPanelGroups({ graphicManifestKey: "UNIFORME" }, groups).map(g => g.attributeId)).toEqual([142, 143, 163, 144, 819]);
+  expect(uniformPanelGroups({ graphicManifestKey: "blusa" }, groups)).toEqual(groups);
+  expect(uniformPanelGroups({ graphicManifestKey: "uniforme" }, groups.filter(g => g.attributeId !== 144))).toHaveLength(4);
   expect(groups).toHaveLength(8);
 });
