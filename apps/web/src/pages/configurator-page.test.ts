@@ -192,3 +192,19 @@ it("limita los uniformes institucionales a cinco campos en orden sin reintroduci
   expect(uniformPanelGroups(nursing, groups.filter(g => g.attributeId !== 144))).toHaveLength(4);
   expect(groups).toHaveLength(8);
 });
+
+it.each([8, 1352])("muestra solo los bordados habilitados al elegir Sí en la plantilla %i", productTemplateId => {
+  const session = { graphicManifestKey: "uniforme", productTemplateId };
+  const groups = [819, 146, 816, 817, 142].map(attributeId => ({
+    attributeId, label: String(attributeId),
+    options: [{ id: 1, name: "No" }, { id: 2, name: "Sí" }],
+    controlType: "chips" as const, selectionMode: "single" as const,
+  }));
+  const visible = (id: number) => uniformPanelGroups(session, groups, { "819": [id], "816": [2] })
+    .map(group => group.attributeId);
+  expect(visible(1)).toEqual([142, 819]);
+  expect(visible(2)).toEqual([142, 819, 816, 817]);
+  const missing = uniformPanelGroups(session, groups.slice(0, 2), { "819": [2] });
+  expect(missing[0]?.helpText).toContain("No hay ubicaciones");
+  expect(visible(1)).toEqual([142, 819]);
+});

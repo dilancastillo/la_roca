@@ -19,6 +19,7 @@ import {
   applyDefaultTextStyleSelections,
   computeDisabledValueIds,
   deriveConfiguratorUi,
+  embroideryPanelGroups,
   sanitizeSelectedValueIdsForHiddenTextAttributes,
   UNIFORME_PRODUCT_TEMPLATE_ID,
   type UiAttributeGroup,
@@ -69,6 +70,7 @@ const uniformFields = [
 export function uniformPanelGroups(
   session: Pick<ConfiguratorSession, "graphicManifestKey" | "productTemplateId">,
   groups: UiAttributeGroup[],
+  selectedValueIds: Record<string, number[]> = {},
 ) {
   // La plantilla genérica comparte la ilustración, pero requiere elegir el diseño al vender.
   if (
@@ -76,11 +78,22 @@ export function uniformPanelGroups(
     normalizeText(session.graphicManifestKey) !== "uniforme"
   ) return groups;
 
-  return uniformFields.flatMap(([id, label]) => {
+  const base = uniformFields.flatMap(([id, label]) => {
     const group = groups.find(item => item.attributeId === id) ??
       groups.find(item => normalizeText(item.label).replace(/[\u00bf?]/g, "") === label);
     return group ? [group] : [];
   });
+  const toggle = base.find(group => group.attributeId === CONFIGURATOR_ATTRIBUTE_IDS.additionalEmbroidery ||
+    normalizeText(group.label).includes("bordados adicionales"));
+  if (!toggle) return base;
+  const details = embroideryPanelGroups(groups, toggle, selectedValueIds);
+  if (details === null) {
+    return base.map(group => group === toggle ? {
+      ...group,
+      helpText: "No hay ubicaciones de bordado disponibles para esta combinación. Revisa los atributos en Odoo.",
+    } : group);
+  }
+  return [...base, ...details];
 }
 
 function haveSameSelections(
@@ -526,7 +539,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
     if (catalogPreview) return model;
 
     // El filtro solo afecta al panel de ventas. La vista previa y el guardado usan la selección completa.
-    return { ...model, groups: uniformPanelGroups(sessionQuery.data, model.groups) };
+    return { ...model, groups: uniformPanelGroups(sessionQuery.data, model.groups, state.selectedValueIds) };
   }, [catalogPreview, sessionQuery.data, state.selectedValueIds, logoAttachments]);
 
   const baselineUiModel = useMemo(() => {

@@ -1081,7 +1081,7 @@ function findTextToggleAttribute(
 }
 
 function getTextStyleDependencyForAttribute(
-  attribute: ConfiguratorSession["attributes"][number],
+  attribute: Pick<ConfiguratorSession["attributes"][number], "id" | "name">,
 ) {
   const dependencyById = textStyleAttributeDependencies.find(
     (dependency) =>
@@ -1116,7 +1116,7 @@ function findTextStyleAttributes(
 }
 
 function isTextToggleAttributeForAdditionalEmbroidery(
-  attribute: ConfiguratorSession["attributes"][number],
+  attribute: Pick<ConfiguratorSession["attributes"][number], "id" | "name">,
 ) {
   if (
     textStyleAttributeDependencies.some(
@@ -1639,6 +1639,26 @@ function getHiddenKneePatchTypeAttributeIds(
   }
 
   return hiddenAttributeIds;
+}
+
+export function embroideryPanelGroups(
+  groups: UiAttributeGroup[],
+  toggle: UiAttributeGroup,
+  selectedValueIds: Record<string, number[]>,
+) {
+  const selected = selectedValueIds[String(toggle.attributeId)] ?? [];
+  if (!toggle.options.some(option => selected.includes(option.id) &&
+    isYesTextToggleValue({ ...option, attributeId: toggle.attributeId, attributeName: toggle.label }))) {
+    return [];
+  }
+
+  // La derivación previa ya aplicó las dependencias de cada ubicación.
+  const locations = groups.filter(group => isTextToggleAttributeForAdditionalEmbroidery({
+    id: group.attributeId, name: group.label,
+  }));
+  if (!locations.length) return null;
+  return groups.filter(group => locations.includes(group) ||
+    getTextStyleDependencyForAttribute({ id: group.attributeId, name: group.label }));
 }
 
 function getHiddenAdditionalEmbroideryAttributeIds(
