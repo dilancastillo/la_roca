@@ -4432,6 +4432,44 @@ describe("deriveConfiguratorUi", () => {
     expect(ui.previewScene.useStableFemaleBlouseSilhouette).toBe(true);
   });
 
+  it("Medicina comparte cuello y logo entre blusa y conjunto sin llevarlos al pantalón", () => {
+    const render = (productTemplateId: number, graphicManifestKey: string) => {
+      const pants = productTemplateId === 1361;
+      const data: ConfiguratorSession = {
+        ...session, productTemplateId, graphicManifestKey,
+        productName: pants ? "Pantalón UniBoyacá Medicina Prácticas" : "Blusa UniBoyacá Medicina Prácticas",
+        attributes: session.attributes.filter(a => !pants || a.id === 90),
+        visualDefinitions: [{
+          id: "f1495e0b-40b2-45f8-8c0e-56e46870e3cd",
+          seriesId: "b8b04e1e-3a4f-466c-a899-3d6cfb31c9f7",
+          version: 19, displayName: "CUELLO V", slot: "neck", layer: "component",
+          binding: { productTemplateIds: [7, productTemplateId], attributeId: 63,
+            valueId: 2590, attributeName: "Modelo de cuello", valueName: "CUELLO V" },
+          activationConditions: [], selectedElementIds: [], elementPaints: {},
+          runtimeSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350"><path d="M400 100 L540 300 L680 100" /></svg>',
+        }],
+      };
+      return deriveConfiguratorUi(data, pants ? { "90": [4845] } : {
+        ...session.selectedValueIds, "102": [6101], "120": [7001], "91": [5152], "92": [7040],
+      }, { 7001: { dataBase64: "QUJD", mimeType: "image/jpeg", filename: "pecho.jpg" } }).previewScene;
+    };
+    const set = render(8, "uniforme").uniformParts!;
+    const blouse = render(1360, "blusa-antifluido-t180");
+    const pants = render(1361, "pantalon");
+    expect(blouse.uniformParts).toBeUndefined();
+    expect(pants.uniformParts).toBeUndefined();
+    expect(blouse.hasDynamicNeckVisual).toBe(true);
+    expect(blouse.logoMarker?.spots).toHaveLength(1);
+    expect(blouse).toEqual({ ...set.blouse, productName: blouse.productName });
+    expect(pants.garmentImageSrc).toBe(set.pants.garmentImageSrc);
+    expect(pants.baseColorHex).toBe(set.pants.baseColorHex);
+    for (const part of [pants, set.pants]) {
+      expect(part.hasDynamicNeckVisual).toBeFalsy();
+      expect(part.trimSections).toEqual([]);
+      expect(part.logoMarker?.spots).toBeUndefined();
+    }
+  });
+
   it("usa la base cerrada para CUELLO V estático y conserva su detalle", () => {
     const staticCuelloVSession: ConfiguratorSession = {
       ...session,

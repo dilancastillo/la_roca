@@ -487,3 +487,15 @@ describe("elecciones comerciales pendientes", () => {
       .toEqual(saved);
   });
 });
+
+it.each([
+  [1360, "Blusa UniBoyacá Medicina Prácticas", "blusa-antifluido-t180"],
+  [1361, "Pantalón UniBoyacá Medicina Prácticas", "pantalon"],
+] as const)("selecciona la base individual de Medicina %i sin cambiar de ficha", (id, name, manifest) => {
+  const set = visualProfile("Uniforme Uniboyacá de Medicina Prácticas", 8);
+  expect(visualProfile(name, id)).toEqual({ manifest, catalogId: set.catalogId });
+  expect(sessionVisualScope([7], set.catalogId, id)).toEqual([7, id]);
+  expect(sessionVisualScope([5], set.catalogId, id)).toEqual([5]);
+  expect(visualProfile(name, 7).manifest).not.toBe(manifest);
+  expect(visualProfile("Otro producto", id).manifest).toBe("otro-producto");
+});

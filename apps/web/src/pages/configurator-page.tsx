@@ -73,12 +73,15 @@ export function uniformPanelGroups(
   selectedValueIds: Record<string, number[]> = {},
 ) {
   // La plantilla genérica comparte la ilustración, pero requiere elegir el diseño al vender.
-  if (
-    session.productTemplateId === UNIFORME_PRODUCT_TEMPLATE_ID ||
-    normalizeText(session.graphicManifestKey) !== "uniforme"
-  ) return groups;
+  const manifest = normalizeText(session.graphicManifestKey);
+  const blouse = session.productTemplateId === 1360 && manifest === "blusa-antifluido-t180";
+  const pants = session.productTemplateId === 1361 && manifest === "pantalon";
+  if (session.productTemplateId === UNIFORME_PRODUCT_TEMPLATE_ID ||
+      (manifest !== "uniforme" && !blouse && !pants)) return groups;
 
   const base = uniformFields.flatMap(([id, label]) => {
+    if (blouse && id === CONFIGURATOR_ATTRIBUTE_IDS.pantsSize) return [];
+    if (pants && id !== CONFIGURATOR_ATTRIBUTE_IDS.gender && id !== CONFIGURATOR_ATTRIBUTE_IDS.pantsSize) return [];
     const group = groups.find(item => item.attributeId === id) ??
       groups.find(item => normalizeText(item.label).replace(/[\u00bf?]/g, "") === label);
     return group ? [group] : [];

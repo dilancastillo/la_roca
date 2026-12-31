@@ -379,6 +379,13 @@ export function visualProfile(productName: string, productTemplateId: number) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+  // Compartir el catálogo del conjunto 8 sin cambiar los atributos de venta.
+  if (productTemplateId === 1360 && key === "blusa-uniboyaca-medicina-practicas") {
+    return { manifest: "blusa-antifluido-t180", catalogId: 7 };
+  }
+  if (productTemplateId === 1361 && key === "pantalon-uniboyaca-medicina-practicas") {
+    return { manifest: "pantalon", catalogId: 7 };
+  }
   const program = institutionalUniforms.get(productTemplateId);
   if ((productTemplateId === 8 && /^uniforme-uniboyaca-de-medicina(-practicas)?$/.test(key)) ||
       (program && key === `uniforme-uniboyaca-de-${program}`)) {

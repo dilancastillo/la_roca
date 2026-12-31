@@ -208,3 +208,17 @@ it.each([8, 1352])("muestra solo los bordados habilitados al elegir Sí en la pl
   expect(missing[0]?.helpText).toContain("No hay ubicaciones");
   expect(visible(1)).toEqual([142, 819]);
 });
+
+it("Medicina Prácticas muestra solo las decisiones de la prenda vendida", () => {
+  const groups = [142,143,163,144,819,141,145,157,146].map(attributeId => ({
+    attributeId, label: String(attributeId), options: [],
+    controlType: "chips" as const, selectionMode: "single" as const,
+  }));
+  const visible = (productTemplateId: number, graphicManifestKey: string) =>
+    uniformPanelGroups({ productTemplateId, graphicManifestKey }, groups).map(g => g.attributeId);
+  expect(visible(1360, "blusa-antifluido-t180")).toEqual([142,143,144,819]);
+  expect(visible(1361, "pantalon")).toEqual([142,163]);
+  expect(visible(8, "uniforme")).toEqual([142,143,163,144,819]);
+  expect(visible(5, "blusa-antifluido-t180")).toHaveLength(groups.length);
+  expect(visible(1361, "otra")).toHaveLength(groups.length);
+});
