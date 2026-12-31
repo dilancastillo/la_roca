@@ -67,6 +67,8 @@ const uniformFields = [
   [CONFIGURATOR_ATTRIBUTE_IDS.additionalEmbroidery, "bordados adicionales"],
 ] as const;
 
+const missingEmbroidery = "No hay ubicaciones de bordado disponibles para esta combinación. Revisa los atributos en Odoo.";
+
 export function uniformPanelGroups(
   session: Pick<ConfiguratorSession, "graphicManifestKey" | "productTemplateId">,
   groups: UiAttributeGroup[],
@@ -74,8 +76,9 @@ export function uniformPanelGroups(
 ) {
   // La plantilla genérica comparte la ilustración, pero requiere elegir el diseño al vender.
   const manifest = normalizeText(session.graphicManifestKey);
-  const blouse = session.productTemplateId === 1360 && manifest === "blusa-antifluido-t180";
-  const pants = session.productTemplateId === 1361 && manifest === "pantalon";
+  const individual = session.productTemplateId >= 1360 && session.productTemplateId <= 1371;
+  const blouse = individual && session.productTemplateId % 2 === 0 && manifest === "blusa-antifluido-t180";
+  const pants = individual && session.productTemplateId % 2 === 1 && manifest === "pantalon";
   if (session.productTemplateId === UNIFORME_PRODUCT_TEMPLATE_ID ||
       (manifest !== "uniforme" && !blouse && !pants)) return groups;
 
@@ -93,7 +96,7 @@ export function uniformPanelGroups(
   if (details === null) {
     return base.map(group => group === toggle ? {
       ...group,
-      helpText: "No hay ubicaciones de bordado disponibles para esta combinación. Revisa los atributos en Odoo.",
+      helpText: missingEmbroidery,
     } : group);
   }
   return [...base, ...details];
@@ -115,12 +118,33 @@ function haveSameSelections(
   });
 }
 
+export function selectUniformNeck(
+  session: Pick<ConfiguratorSession, "productTemplateId" | "attributes">,
+  selectedValueIds: Record<string, number[]>,
+) {
+  let nextSelections = selectedValueIds;
+  // Los conjuntos originales no tienen exclusiones de cuello en Odoo.
+  const id = session.productTemplateId;
+  const nursing = id === 1352 || id === 1362;
+  if (nursing || id === 1356 || id === 1370) {
+    const gender = session.attributes.find(a => a.id === CONFIGURATOR_ATTRIBUTE_IDS.gender);
+    const choice = gender?.values.find(v => selectedValueIds[String(gender.id)]?.includes(v.id));
+    const neck = session.attributes.find(a => normalizeText(a.name) === "modelo de cuello");
+    const sex = normalizeText(choice?.name ?? "");
+    const expected = sex === "hombre" ? (nursing ? "jdc" : "cuello v")
+      : sex === "mujer" ? (nursing ? "presillas" : "fisiopracticas") : undefined;
+    const value = neck?.values.find(v => normalizeText(v.name) === expected);
+    if (neck && value) nextSelections = { ...selectedValueIds, [neck.id]: [value.id] };
+  }
+  return nextSelections;
+}
+
 function synchronizeTextAttributeSelections(
   session: ConfiguratorSession,
   selectedValueIds: Record<string, number[]>,
   preferredValueId?: number,
 ) {
-  let nextSelections = selectedValueIds;
+  let nextSelections = selectUniformNeck(session, selectedValueIds);
 
   // Una exclusión puede borrar una selección después de haber aplicado los
   // valores por defecto (por ejemplo, al cambiar Mujer por Hombre). Repetir
@@ -1157,6 +1181,13 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
     // Tipo bota es Original). Validar la UI reconstruida evita reclamar un
     // campo que ya no corresponde a la variante que se va a guardar.
     const uiForSave = deriveConfiguratorUi(session, selectedValueIdsForSave);
+    const invalidEmbroidery = uniformPanelGroups(session, uiForSave.groups, selectedValueIdsForSave)
+      .find(group => group.helpText === missingEmbroidery);
+    if (invalidEmbroidery) {
+      setExpandedAttributeId(invalidEmbroidery.attributeId);
+      setSaveError(missingEmbroidery);
+      return;
+    }
     const missingRequiredSelectionGroups = getMissingRequiredSelectionGroups(
       uiForSave.groups,
       selectedValueIdsForSave,
@@ -1665,7 +1696,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
               <figure>
                 <figcaption>Candidata R{session.visualReleaseNumber ?? "?"}</figcaption>
                 <DesignPreviewCanvas
-                  showBlouseTab={session.productTemplateId === 8}
+                  showBlouseTab={[8, 1352, 1353, 1354, 1355, 1356].includes(session.productTemplateId)}
                   scene={ui.previewScene}
                   renderKey={previewSceneKey}
                   readOnly={false}
@@ -1675,7 +1706,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
               <figure>
                 <figcaption>Base al crear la candidata</figcaption>
                 <DesignPreviewCanvas
-                  showBlouseTab={session.productTemplateId === 8}
+                  showBlouseTab={[8, 1352, 1353, 1354, 1355, 1356].includes(session.productTemplateId)}
                   scene={baselineUiModel.previewScene}
                   renderKey={baselinePreviewSceneKey}
                   readOnly
@@ -1685,7 +1716,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
             </div>
           ) : catalogPreview && laboratoryView === "baseline" && baselineUiModel ? (
             <DesignPreviewCanvas
-              showBlouseTab={session.productTemplateId === 8}
+              showBlouseTab={[8, 1352, 1353, 1354, 1355, 1356].includes(session.productTemplateId)}
               scene={baselineUiModel.previewScene}
               renderKey={baselinePreviewSceneKey}
               readOnly
@@ -1693,7 +1724,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
             />
           ) : (
             <DesignPreviewCanvas
-              showBlouseTab={session.productTemplateId === 8}
+              showBlouseTab={[8, 1352, 1353, 1354, 1355, 1356].includes(session.productTemplateId)}
               scene={ui.previewScene}
               renderKey={previewSceneKey}
               readOnly={isReadOnly}

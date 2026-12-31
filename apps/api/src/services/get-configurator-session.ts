@@ -379,12 +379,16 @@ export function visualProfile(productName: string, productTemplateId: number) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  // Compartir el catálogo del conjunto 8 sin cambiar los atributos de venta.
-  if (productTemplateId === 1360 && key === "blusa-uniboyaca-medicina-practicas") {
-    return { manifest: "blusa-antifluido-t180", catalogId: 7 };
-  }
-  if (productTemplateId === 1361 && key === "pantalon-uniboyaca-medicina-practicas") {
-    return { manifest: "pantalon", catalogId: 7 };
+  // Cada pareja comparte el dibujo del conjunto, conservando sus propios PTAV.
+  const individualSets = [8, 1352, 1353, 1354, 1355, 1356];
+  const setId = individualSets[Math.floor((productTemplateId - 1360) / 2)];
+  if (setId) {
+    const course = setId === 8 ? "medicina-practicas" : institutionalUniforms.get(setId);
+    const pants = productTemplateId % 2 === 1;
+    const garment = pants ? "pantalon" : "blusa";
+    if (key === garment + "-uniboyaca-" + course) {
+      return { manifest: pants ? "pantalon" : "blusa-antifluido-t180", catalogId: 7 };
+    }
   }
   const program = institutionalUniforms.get(productTemplateId);
   if ((productTemplateId === 8 && /^uniforme-uniboyaca-de-medicina(-practicas)?$/.test(key)) ||
@@ -393,6 +397,25 @@ export function visualProfile(productName: string, productTemplateId: number) {
     return { manifest: "uniforme", catalogId: 7 };
   }
   return { manifest: key, catalogId: productTemplateId };
+}
+
+// Reproducir las exclusiones de talla de las blusas individuales en sus conjuntos.
+export function uniformSizeExclusions(
+  templateId: number,
+  attributes: Array<{ id: number; values: Array<{ id: number; name: string }> }>,
+) {
+  if (![8, 1352, 1353, 1354, 1355, 1356].includes(templateId)) return [];
+  const genders = attributes.find(a => a.id === CONFIGURATOR_ATTRIBUTE_IDS.gender);
+  const sizes = attributes.find(a => a.id === CONFIGURATOR_ATTRIBUTE_IDS.blouseSize);
+  if (!genders || !sizes) return [];
+  return genders.values.flatMap(gender => sizes.values
+    .filter(size => {
+      const label = normalizeText(size.name);
+      const sex = normalizeText(gender.name);
+      return (sex === "mujer" && /\bsin\s+tallar$/.test(label)) ||
+        (sex === "hombre" && /\btallado$/.test(label));
+    })
+    .map(size => ({ sourceValueId: gender.id, excludedValueId: size.id })));
 }
 
 export function sessionVisualScope(ids: number[], catalogId: number, productId: number) {
@@ -1115,6 +1138,14 @@ export async function getConfiguratorSession(
       excludedValueId,
     }));
   });
+  const profile = visualProfile(productName, productTemplateId);
+  if (profile.manifest === "uniforme") {
+    for (const rule of uniformSizeExclusions(productTemplateId, sortedAttributes)) {
+      if (!exclusions.some(e => e.sourceValueId === rule.sourceValueId && e.excludedValueId === rule.excludedValueId)) {
+        exclusions.push(rule);
+      }
+    }
+  }
   const selectedValueIdsWithDefaults = applyFirstOptionDefaults(
     sortedAttributes,
     selectedValueIds,
@@ -1154,7 +1185,7 @@ export async function getConfiguratorSession(
     (pinnedVisualDefinitionIds?.length ?? 0) > 0 ||
     (releaseDefinitionIds?.length ?? 0) > 0;
   const visualCatalogWarnings: string[] = [];
-  const profile = visualProfile(productName, productTemplateId);
+
   const visualDefinitions = await loadActiveVisualDefinitions(
     env,
     profile.catalogId,

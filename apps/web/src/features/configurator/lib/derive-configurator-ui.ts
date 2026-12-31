@@ -204,10 +204,23 @@ function getPartColorHex(
   );
   const selectedPartColor = findSelectedValue(partColorAttribute, selectedValueIds);
 
-  return selectedPartColor?.colorHex;
+  if (selectedPartColor?.colorHex) return selectedPartColor.colorHex;
+  // Merlot de la ficha 1363 cuando el conjunto solo trae blanco.
+  if (part === "pants" && session.productTemplateId === 1352) return "#6B2636";
+  return undefined;
 }
 
 type PreviewTrimSection = PreviewScene["trimSections"][number];
+
+export function institutionalTrimAllowed(id: number, neck: string | undefined, label: string) {
+  const name = normalize(label);
+  if ((id === 1356 || id === 1370) && name.includes("bolsillo") && name.includes("pespunte")) return false;
+  if (id !== 1352 && id !== 1362) return true;
+  const model = normalize(neck ?? "");
+  if (model === "jdc" && name.includes("cuello")) return name.includes("lineal");
+  if (model === "presillas" && name.includes("cuello")) return !name.includes("lineal");
+  return true;
+}
 
 function getUniformTrimSectionText(section: PreviewTrimSection) {
   return normalize(`${section.key} ${section.label}`);
@@ -2334,7 +2347,9 @@ function deriveSingleConfiguratorUi(
       : undefined;
   const baseColorHex =
     partColorHex ?? selectedColor?.colorHex ?? "#d8dee9";
-  const selectedTrims = getSelectedTrimSections(session, selectedValueIds).filter(
+  const selectedTrims = getSelectedTrimSections(session, selectedValueIds)
+    .filter(section => institutionalTrimAllowed(session.productTemplateId, selectedNeck?.name, section.label))
+    .filter(
     (section) => hasActiveNeckModel(selectedNeck) || !isNeckDependentTrimSection(section),
   );
   // Separar los vivos antes de pintar los SVG dinámicos, no solo en la escena final.

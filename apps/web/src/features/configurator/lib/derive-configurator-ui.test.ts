@@ -4453,6 +4453,7 @@ describe("deriveConfiguratorUi", () => {
         ...session.selectedValueIds, "102": [6101], "120": [7001], "91": [5152], "92": [7040],
       }, { 7001: { dataBase64: "QUJD", mimeType: "image/jpeg", filename: "pecho.jpg" } }).previewScene;
     };
+    expect(render(1352, "uniforme").uniformParts?.pants.baseColorHex).toBe("#6B2636");
     const set = render(8, "uniforme").uniformParts!;
     const blouse = render(1360, "blusa-antifluido-t180");
     const pants = render(1361, "pantalon");

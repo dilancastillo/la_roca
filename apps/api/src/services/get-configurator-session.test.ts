@@ -3,6 +3,7 @@ import { buildConfiguratorStateDescription } from "./configurator-state-metadata
 import {
   getConfiguratorSession,
   visualProfile,
+  uniformSizeExclusions,
   sessionVisualScope,
   applyFirstOptionDefaults,
   resolvePinnedVisualDefinitionIds,
@@ -489,13 +490,38 @@ describe("elecciones comerciales pendientes", () => {
 });
 
 it.each([
-  [1360, "Blusa UniBoyacá Medicina Prácticas", "blusa-antifluido-t180"],
-  [1361, "Pantalón UniBoyacá Medicina Prácticas", "pantalon"],
-] as const)("selecciona la base individual de Medicina %i sin cambiar de ficha", (id, name, manifest) => {
+  [1360,"Blusa UniBoyacá Medicina Prácticas","blusa-antifluido-t180"],
+  [1361,"Pantalón UniBoyacá Medicina Prácticas","pantalon"],
+  [1362,"Blusa UniBoyacá Enfermería Básicas","blusa-antifluido-t180"],
+  [1363,"Pantalón UniBoyacá Enfermería Básicas","pantalon"],
+  [1364,"Blusa UniBoyacá Enfermería Prácticas","blusa-antifluido-t180"],
+  [1365,"Pantalón UniBoyacá Enfermería Prácticas","pantalon"],
+  [1366,"Blusa UniBoyacá Enfermería Salas de Cirugía","blusa-antifluido-t180"],
+  [1367,"Pantalón UniBoyacá Enfermería Salas de Cirugía","pantalon"],
+  [1368,"Blusa UniBoyacá Fisioterapia Básicas","blusa-antifluido-t180"],
+  [1369,"Pantalón UniBoyacá Fisioterapia Básicas","pantalon"],
+  [1370,"Blusa UniBoyacá Fisioterapia Prácticas","blusa-antifluido-t180"],
+  [1371,"Pantalón UniBoyacá Fisioterapia Prácticas","pantalon"],
+] as const)("selecciona la base individual de UniBoyacá %i sin cambiar de ficha", (id, name, manifest) => {
   const set = visualProfile("Uniforme Uniboyacá de Medicina Prácticas", 8);
   expect(visualProfile(name, id)).toEqual({ manifest, catalogId: set.catalogId });
   expect(sessionVisualScope([7], set.catalogId, id)).toEqual([7, id]);
   expect(sessionVisualScope([5], set.catalogId, id)).toEqual([5]);
   expect(visualProfile(name, 7).manifest).not.toBe(manifest);
   expect(visualProfile("Otro producto", id).manifest).toBe("otro-producto");
+});
+
+const sizeMatrix = [
+  {id: 142, values: [{id: 1, name: "Mujer"}, {id: 2, name: "Hombre"}]},
+  {id: 143, values: [{id: 3, name: "M sin tallar"}, {id: 4, name: "M tallado"}, {id: 5, name: "Sin definir"}]},
+  {id: 163, values: [{id: 6, name: "M sin tallar"}]},
+];
+it.each([8, 1352, 1353, 1354, 1355, 1356])("respeta tallas por género sin restringir pantalón %i", id => {
+  expect(uniformSizeExclusions(id, sizeMatrix)).toEqual([
+    {sourceValueId: 1, excludedValueId: 3},
+    {sourceValueId: 2, excludedValueId: 4},
+  ]);
+});
+it.each([7, 1351, 1357, 1358, 1360])("no añade restricciones fuera del lote %i", id => {
+  expect(uniformSizeExclusions(id, sizeMatrix)).toEqual([]);
 });

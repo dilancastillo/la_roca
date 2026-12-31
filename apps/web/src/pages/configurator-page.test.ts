@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  selectUniformNeck,
   uniformPanelGroups,
   getTextGroupsWithContent,
   getMissingRequiredSelectionGroups,
@@ -216,9 +217,27 @@ it("Medicina Prácticas muestra solo las decisiones de la prenda vendida", () =>
   }));
   const visible = (productTemplateId: number, graphicManifestKey: string) =>
     uniformPanelGroups({ productTemplateId, graphicManifestKey }, groups).map(g => g.attributeId);
-  expect(visible(1360, "blusa-antifluido-t180")).toEqual([142,143,144,819]);
-  expect(visible(1361, "pantalon")).toEqual([142,163]);
+  for (let id = 1360; id <= 1370; id += 2) {
+    expect(visible(id, "blusa-antifluido-t180")).toEqual([142,143,144,819]);
+    expect(visible(id + 1, "pantalon")).toEqual([142,163]);
+  }
   expect(visible(8, "uniforme")).toEqual([142,143,163,144,819]);
   expect(visible(5, "blusa-antifluido-t180")).toHaveLength(groups.length);
   expect(visible(1361, "otra")).toHaveLength(groups.length);
+});
+
+it.each([1352, 1362, 1356, 1370])("sincroniza cuello y conserva tallas en %i", productTemplateId => {
+  const nursing = productTemplateId === 1352 || productTemplateId === 1362;
+  const attributes = [
+    { id: 142, name: "Genero", values: [{id: 1, name: "Hombre"}, {id: 2, name: "Mujer"}] },
+    { id: 145, name: "Modelo de cuello", values: [
+      {id: 3, name: nursing ? "PRESILLAS" : "FISIOPRACTICAS"},
+      {id: 4, name: nursing ? "JDC" : "CUELLO V"},
+    ] },
+  ] as Parameters<typeof selectUniformNeck>[0]["attributes"];
+  const sizes = {143: [55], 163: [88]};
+  const male = selectUniformNeck({productTemplateId, attributes}, {...sizes, 142: [1], 145: [3]});
+  expect(male).toEqual({...sizes, 142: [1], 145: [4]});
+  expect(selectUniformNeck({productTemplateId, attributes}, {...male, 142: [2]}))
+    .toEqual({...sizes, 142: [2], 145: [3]});
 });
