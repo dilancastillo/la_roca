@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import type { PreviewScene } from "../../configurator/lib/derive-configurator-ui";
 import { composeDesign, composeJacket } from "../canvas-renderer";
 
-const showBlouseTab = false;
 const uniformOuterwearTabs = ["Bata"] as const;
 
 type Props = {
+  showBlouseTab?: boolean;
   outerwear?: Outerwear;
   scene: PreviewScene;
   renderKey: string;
@@ -38,6 +38,7 @@ function copyRenderedCanvas(
 
 export function DesignPreviewCanvas({
   scene,
+  showBlouseTab = false,
   outerwear,
   renderKey,
   onBlobReady,
@@ -70,7 +71,7 @@ export function DesignPreviewCanvas({
         const targetCanvas = canvasRef.current;
         const renderCanvas = createRenderCanvas(targetCanvas);
         const visibleScene =
-          scene.uniformParts && uniformViewMode === "blouse"
+          scene.uniformParts && showBlouseTab && uniformViewMode === "blouse"
             ? scene.uniformParts.blouse
             : scene.uniformParts && uniformViewMode === "pants"
               ? scene.uniformParts.pants
@@ -117,7 +118,7 @@ export function DesignPreviewCanvas({
     return () => {
       cancelled = true;
     };
-  }, [scene, renderKey, onBlobReady, uniformViewMode, side]);
+  }, [scene, showBlouseTab, renderKey, onBlobReady, uniformViewMode, side]);
 
   return (
     <section className="preview-card" aria-label="Preview de diseno">

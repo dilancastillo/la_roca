@@ -1167,6 +1167,37 @@ describe("deriveConfiguratorUi", () => {
     }
   });
 
+  it.each(["Mujer", "Hombre"])("Medicina 8: mantiene la tela al retirar los vivos de blusa para %s", (gender) => {
+    const medicine: ConfiguratorSession = {
+      ...session, productTemplateId: 8, graphicManifestKey: "uniforme",
+      productName: "Uniforme Uniboyacá de Medicina Prácticas",
+      attributes: [
+        ...session.attributes.filter(a => a.id !== 142).map(a => {
+          if (a.id !== 90 && a.id !== 91) return a;
+          return { ...a, values: a.values.map(value => ({
+            ...value, name: a.id === 90 ? "194010 - Azul Noche" : "186030 - Verde Cali",
+            colorHex: a.id === 90 ? "#051833" : "#007F60",
+          })) };
+        }),
+        { id: 142, name: "Género", displayType: "radio", selectionMode: "single", variantMode: "variant",
+          values: [{ id: 1151, sourceValueId: gender === "Mujer" ? 532 : 531, name: gender,
+            attributeId: 142, attributeName: "Género" }] },
+      ],
+    };
+    const preview = (sections: number[]) => deriveConfiguratorUi(medicine, {
+      ...medicine.selectedValueIds, "142": [1151], "91": [5152], "92": sections,
+    }).previewScene.uniformParts;
+    const active = preview([5147, 7040]);
+    const hidden = preview([]);
+    expect(active?.blouse.trimSections).toHaveLength(2);
+    expect(active?.pants.trimSections).toEqual([]);
+    expect(hidden?.blouse.trimSections).toEqual([]);
+    expect(hidden?.pants).toEqual(active?.pants);
+    for (const part of [active?.blouse, active?.pants, hidden?.blouse, hidden?.pants]) {
+      expect(part?.baseColorHex).toBe("#051833");
+    }
+  });
+
   it("usa la base cerrada solo en la blusa del preview de Uniforme", () => {
     const uniformSession: ConfiguratorSession = {
       ...session,

@@ -1662,6 +1662,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
               <figure>
                 <figcaption>Candidata R{session.visualReleaseNumber ?? "?"}</figcaption>
                 <DesignPreviewCanvas
+                  showBlouseTab={session.productTemplateId === 8}
                   scene={ui.previewScene}
                   renderKey={previewSceneKey}
                   readOnly={false}
@@ -1671,6 +1672,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
               <figure>
                 <figcaption>Base al crear la candidata</figcaption>
                 <DesignPreviewCanvas
+                  showBlouseTab={session.productTemplateId === 8}
                   scene={baselineUiModel.previewScene}
                   renderKey={baselinePreviewSceneKey}
                   readOnly
@@ -1680,6 +1682,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
             </div>
           ) : catalogPreview && laboratoryView === "baseline" && baselineUiModel ? (
             <DesignPreviewCanvas
+              showBlouseTab={session.productTemplateId === 8}
               scene={baselineUiModel.previewScene}
               renderKey={baselinePreviewSceneKey}
               readOnly
@@ -1687,6 +1690,7 @@ export function ConfiguratorPage({ catalogPreview = false }: ConfiguratorPagePro
             />
           ) : (
             <DesignPreviewCanvas
+              showBlouseTab={session.productTemplateId === 8}
               scene={ui.previewScene}
               renderKey={previewSceneKey}
               readOnly={isReadOnly}

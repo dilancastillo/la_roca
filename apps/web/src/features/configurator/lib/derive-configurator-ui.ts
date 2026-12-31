@@ -280,7 +280,6 @@ function getUniformPantsTrimSections(sections: PreviewTrimSection[]) {
 function removePantsKneePatchFromUniformBlouseScene(scene: PreviewScene) {
   const blouseScene: PreviewScene = {
     ...scene,
-    trimSections: getUniformBlouseTrimSections(scene.trimSections),
   };
 
   delete blouseScene.pantsKneePatchRightModel;
@@ -289,13 +288,6 @@ function removePantsKneePatchFromUniformBlouseScene(scene: PreviewScene) {
   delete blouseScene.pantsKneePatchLeftType;
 
   return blouseScene;
-}
-
-function keepOnlyPantsTrimSectionsForUniformScene(scene: PreviewScene) {
-  return {
-    ...scene,
-    trimSections: getUniformPantsTrimSections(scene.trimSections),
-  };
 }
 
 function isPantsSidePocketUniformTrimSection(section: PreviewTrimSection) {
@@ -2016,6 +2008,7 @@ function deriveSingleConfiguratorUi(
   session: ConfiguratorSession,
   selectedValueIds: Record<string, number[]>,
   logoAttachments: Parameters<typeof buildLogoMarker>[1] = {},
+  uniformPart?: "blouse" | "pants",
 ): ConfiguratorUiModel {
   const catalog = getProductAssetCatalog(session.graphicManifestKey);
   const hiddenConditionalAttributeIds = getHiddenConditionalAttributeIds(
@@ -2341,9 +2334,15 @@ function deriveSingleConfiguratorUi(
       : undefined;
   const baseColorHex =
     partColorHex ?? selectedColor?.colorHex ?? "#d8dee9";
-  const trimSections = getSelectedTrimSections(session, selectedValueIds).filter(
+  const selectedTrims = getSelectedTrimSections(session, selectedValueIds).filter(
     (section) => hasActiveNeckModel(selectedNeck) || !isNeckDependentTrimSection(section),
   );
+  // Separar los vivos antes de pintar los SVG dinámicos, no solo en la escena final.
+  const trimSections = uniformPart === "blouse"
+    ? getUniformBlouseTrimSections(selectedTrims)
+    : uniformPart === "pants"
+      ? getUniformPantsTrimSections(selectedTrims)
+      : selectedTrims;
   const dynamicVisualDefinitions = materializeSelectedVisualDefinitions(
     session,
     selectedValueIds,
@@ -2661,6 +2660,7 @@ export function deriveConfiguratorUi(
     },
     selectedValueIds,
     logoAttachments,
+    "blouse",
   );
   const pantsUi = deriveSingleConfiguratorUi(
     {
@@ -2669,6 +2669,8 @@ export function deriveConfiguratorUi(
       graphicManifestKey: "pantalon",
     },
     selectedValueIds,
+    {},
+    "pants",
   );
   const shouldApplyUniformPespunte = hasUniformPespunteSelection(
     session,
@@ -2678,7 +2680,7 @@ export function deriveConfiguratorUi(
     blouseUi.previewScene,
   );
   const uniformPantsScene = ensureUniformPantsSidePocketForTrim(
-    keepOnlyPantsTrimSectionsForUniformScene(pantsUi.previewScene),
+    pantsUi.previewScene,
   );
 
   return {

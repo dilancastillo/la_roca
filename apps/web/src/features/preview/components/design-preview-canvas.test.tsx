@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PreviewScene } from "../../configurator/lib/derive-configurator-ui";
 import { composeDesign } from "../canvas-renderer";
@@ -48,6 +48,27 @@ afterEach(() => {
 });
 
 describe("DesignPreviewCanvas", () => {
+  it("permite revisar ambas prendas y conserva la imagen del conjunto para guardar", async () => {
+    const scene = {
+      ...createScene("conjunto"),
+      uniformParts: { blouse: createScene("blusa"), pants: createScene("pantalón") },
+    };
+    const full = new Blob(["conjunto"]);
+    composeDesignMock.mockImplementation(async (canvas, part) => {
+      canvas.dataset.renderId = part.baseColorHex;
+      return part === scene ? full : new Blob(["parcial"]);
+    });
+    const ready = vi.fn();
+    const view = render(<DesignPreviewCanvas showBlouseTab scene={scene} renderKey="8"
+      readOnly={false} onBlobReady={ready} />);
+    const canvas = view.container.querySelector("canvas");
+    for (const name of ["Conjunto", "Blusa", "Pantalón", "Conjunto"]) {
+      fireEvent.click(view.getByRole("button", { name }));
+      await waitFor(() => expect(canvas?.dataset.drawnRenderId).toBe(name.toLowerCase()));
+      expect(ready.mock.calls.at(-1)?.[1]).toBe(full);
+    }
+  });
+
   it("no deja que un render anterior pinte encima del render vigente", async () => {
     const pendingRenders: PendingRender[] = [];
 

@@ -88,6 +88,39 @@ describe("saveConfiguratorDesign", () => {
     mocks.odooCreate.mockResolvedValue(778);
   });
 
+  it("Medicina 8 conserva tallas independientes, cuello, tela y vivo al recuperar el adjunto", async () => {
+    // Identificadores de valores simulados, exclusivos de esta prueba.
+    const fields = [
+      [143, "Talla de blusa", "S", "M"], [163, "Talla pantalón", "M", "L"],
+      [145, "Modelo de cuello", "CUELLO V"], [141, "Material", "Cloro resistente universal- 32909"],
+      [90, "Color", "194010 - Azul Noche"], [814, "Color de vivos", "186030 - Verde Cali"],
+    ] as const;
+    const attributes: ConfiguratorSession["attributes"] = fields.map(([id, name, ...options]) => ({
+      id, name, displayType: "radio", selectionMode: "single",
+      variantMode: id === 814 ? "no_variant" : "variant",
+      values: options.map((value, index) => ({
+        id: id * 100 + index, name: value, attributeId: id, attributeName: name,
+      })),
+    }));
+    const initial = Object.fromEntries(fields.map(([id]) => [String(id), [id * 100]]));
+    mocks.getConfiguratorSession.mockResolvedValue({ ...editableSession, attributes,
+      productTemplateId: 8, productName: "Uniforme Uniboyacá de Medicina Prácticas",
+      graphicManifestKey: "uniforme", selectedValueIds: initial });
+    mocks.odooSearchRead.mockResolvedValue([]);
+    mocks.odooWrite.mockResolvedValue(true);
+    for (const change of [{ "143": [14301] }, { "163": [16301] }]) {
+      const selectedValueIds = { ...initial, ...change };
+      await saveConfiguratorDesign(env, { saleOrderLineId: 290, filename: "medicina.png",
+        imageBase64: "png-base64", selectedValueIds });
+      const attachment = mocks.odooCreate.mock.calls.filter(([, model]) => model === "ir.attachment").at(-1);
+      expect(parseConfiguratorStateDescription(attachment?.[2][0].description)?.selectedValueIds)
+        .toEqual(selectedValueIds);
+      expect(mocks.odooWrite).toHaveBeenCalledWith(env, "sale.order.line", [290],
+        expect.objectContaining({ product_no_variant_attribute_value_ids: [[6, 0, [81400]]],
+          product_template_attribute_value_ids: [[6, 0, expect.arrayContaining([14100, 14500, 9000])]] }));
+    }
+  });
+
   it("rejects a newly excluded color combination before writing any Odoo data", async () => {
     mocks.getConfiguratorSession.mockResolvedValue({
       ...editableSession,
